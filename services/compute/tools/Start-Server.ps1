@@ -5,6 +5,17 @@ $projectPath=Join-Path $serverRoot 'backend/VietOcr.Server/VietOcr.Server.csproj
 $env:DOTNET_CLI_TELEMETRY_OPTOUT='1'
 $env:NEXT_TELEMETRY_DISABLED='1'
 $ApiPort=5080
+$staleApiPids = @(Get-NetTCPConnection -LocalPort $ApiPort -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | Where-Object { $_ -and $_ -gt 0 })
+if ($staleApiPids.Count -gt 0) {
+    foreach ($pidToKill in $staleApiPids) {
+        Write-Host "Stopping existing process on port $ApiPort (PID $pidToKill)..."
+        & taskkill.exe /PID $pidToKill /T /F 2>$null | Out-Null
+    }
+    for ($wait = 0; $wait -lt 25; $wait++) {
+        if (-not (Get-NetTCPConnection -LocalPort $ApiPort -State Listen -ErrorAction SilentlyContinue)) { break }
+        Start-Sleep -Milliseconds 200
+    }
+}
 foreach($port in @($ApiPort,$WebPort)) {
     if(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue){throw "Port $port is already in use. Stop the existing server before starting another instance."}
 }
