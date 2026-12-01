@@ -29,6 +29,7 @@ const http=require('node:http'),fs=require('node:fs/promises'),path=require('nod
       }
       d.state='cancelled';setTimeout(()=>pending.get(d.id)?.({...d,state:'queued',jobId:'late-job'}),25);return{...d};
     }
+    if(name==='remove_drafts'){const rm=new Set(args.ids);for(let i=drafts.length-1;i>=0;i--)if(rm.has(drafts[i].id))drafts.splice(i,1);return args.ids;}
     if(name==='read_result')throw Error('Unexpected result poll after Stop');
     return null;
    }}};
@@ -62,6 +63,12 @@ const http=require('node:http'),fs=require('node:fs/promises'),path=require('nod
   await stuck.click('[data-force-stop-id="draft-0"]');
   await stuck.waitForFunction(()=>document.querySelector('#jobState').textContent==='Đã dừng');
   assert.equal(await stuck.locator('#send').isDisabled(),false,'force stop must immediately re-enable Send');
-  assert.deepEqual(errors,[]);console.log('Desktop transfers PASS: in-flight Stop / Stop all, offline Force Stop, late-result guard, retry pending Stop, completed-result retention, collapse/reopen, and short-screen bounds.');
+  // Clear must also work directly on a stuck cancel_pending draft (auto force-stop + remove)
+  const stuckClear=await page('restore');await stuckClear.locator('[data-force-stop-id="draft-0"]').waitFor();
+  assert.equal(await stuckClear.locator('#clearMenuBtn').isDisabled(),false,'Clear must be enabled on stuck cancel_pending drafts');
+  await stuckClear.click('#clearMenuBtn');await stuckClear.click('#clearAll');
+  await stuckClear.waitForFunction(()=>document.querySelector('#count').textContent==='0');
+  assert.equal(await stuckClear.locator('#transfers').isHidden(),true,'transfer panel must clear after removing stuck drafts');
+  assert.deepEqual(errors,[]);console.log('Desktop transfers PASS: in-flight Stop / Stop all, offline Force Stop, direct Clear on stuck drafts, late-result guard, retry pending Stop, completed-result retention, collapse/reopen, and short-screen bounds.');
  }finally{await browser.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

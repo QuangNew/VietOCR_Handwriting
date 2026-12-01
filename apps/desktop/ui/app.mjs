@@ -293,7 +293,7 @@ async function refreshSessionQuota() {
 /* ---------- Thumbnails & Draft Grid ---------- */
 function isRemovable(d) {
   if (!d) return false;
-  if (!terminalStates.includes(d.state) && d.state !== 'draft') return false;
+  if (!terminalStates.includes(d.state) && d.state !== 'draft' && d.state !== 'cancel_pending') return false;
   const op = operations.get(d.id);
   return !(op && !op.finished);
 }
@@ -813,6 +813,12 @@ let clearSelection = new Set();
 
 async function removeDraftIds(ids) {
   if (!ids.length) return;
+  for (const id of ids) {
+    const cur = drafts.find(d => d.id === id);
+    if (cur?.state === 'cancel_pending') {
+      await invoke('stop_draft', { id, force: true });
+    }
+  }
   const removed = await invoke('remove_drafts', { ids });
   const removedSet = new Set(removed);
   for (const id of removedSet) {
@@ -820,8 +826,11 @@ async function removeDraftIds(ids) {
     clientPaperCache.delete(id);
     customPaperQuads.delete(id);
     pipelineCache.delete(id);
+    transferRows.delete(id);
+    operations.delete(id);
   }
   drafts = drafts.filter(d => !removedSet.has(d.id));
+  renderTransfers();
   const nextSel = drafts.some(d => d.id === selected) ? selected : drafts[0]?.id ?? null;
   await select(nextSel);
   if (removed.length) toast(`Đã xoá ${removed.length} ảnh khỏi danh sách`);
