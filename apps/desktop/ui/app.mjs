@@ -495,8 +495,12 @@ async function boot() {
   await select(drafts.some(d => d.id === selected) ? selected : drafts[0]?.id ?? null);
 
   for (const d of drafts) {
-    if (d.state === 'cancel_pending') transfer(d.id, d.error || label(d.state));
-    else if (d.jobId && !terminalStates.includes(d.state)) pollResult(d.id);
+    if (d.state === 'cancel_pending') {
+      transfersCollapsed = false;
+      transfer(d.id, d.error || label(d.state));
+    } else if (d.jobId && !terminalStates.includes(d.state)) {
+      pollResult(d.id);
+    }
   }
 }
 
@@ -942,12 +946,18 @@ function canStop(id) {
 function renderTransfers() {
   const ids = [...transferRows.keys()];
   const active = ids.filter(canStop);
+  const stuckPending = active.filter(id => drafts.some(d => d.id === id && d.state === 'cancel_pending'));
   $('transfers').hidden = !ids.length || transfersCollapsed;
   $('showTransfers').hidden = !ids.length || !transfersCollapsed;
   $('showTransfers').setAttribute('aria-label', `Mở tiến trình · ${active.length} ảnh chưa xong`);
   $('showTransfers').setAttribute('aria-expanded', String(!transfersCollapsed));
   $('transferTitle').textContent = active.length ? `Tiến trình gửi & đọc · ${active.length}` : 'Đã xử lý lượt gửi';
   $('stopAllTransfers').disabled = stoppingAll || !active.some(id => !operations.get(id)?.stopping);
+  const forceAllBtn = $('forceStopAllTransfers');
+  if (forceAllBtn) {
+    forceAllBtn.hidden = stuckPending.length === 0;
+    forceAllBtn.disabled = stoppingAll || !stuckPending.some(id => !operations.get(id)?.stopping);
+  }
   $('transferRows').replaceChildren();
 
   for (const [id, row] of transferRows) {
@@ -956,23 +966,41 @@ function renderTransfers() {
     div.dataset.id = id;
     const heading = document.createElement('div');
     heading.className = 'transfer-heading';
+    const draftObj = drafts.find(x => x.id === id);
     const title = document.createElement('span');
-    title.textContent = drafts.find(x => x.id === id)?.name ?? 'Tài liệu';
+    title.textContent = draftObj?.name ?? 'Tài liệu';
     heading.append(title);
     if (canStop(id)) {
       const op = operations.get(id);
+      const isPendingCancel = draftObj?.state === 'cancel_pending';
+      const btnWrap = document.createElement('div');
+      btnWrap.className = 'transfer-row-btns';
+
       const stop = document.createElement('button');
       stop.type = 'button';
       stop.className = 'stop-transfer';
       stop.dataset.stopId = id;
       stop.textContent = op?.stopping
         ? 'Đang dừng…'
-        : op?.controller.signal.aborted || drafts.find(d => d.id === id)?.state === 'cancel_pending'
+        : op?.controller.signal.aborted || isPendingCancel
           ? 'Thử dừng lại'
           : 'Dừng';
       stop.disabled = stoppingAll || !!op?.stopping;
-      stop.onclick = () => run(() => stopTransfer(id));
-      heading.append(stop);
+      stop.onclick = () => run(() => stopTransfer(id, false));
+      btnWrap.append(stop);
+
+      if (isPendingCancel || op?.controller.signal.aborted) {
+        const forceBtn = document.createElement('button');
+        forceBtn.type = 'button';
+        forceBtn.className = 'stop-transfer force-stop';
+        forceBtn.dataset.forceStopId = id;
+        forceBtn.textContent = 'Ép dừng';
+        forceBtn.title = 'Dừng ngay trên máy khi mất kết nối Raspberry/Server để mở khoá ảnh';
+        forceBtn.disabled = stoppingAll || !!op?.stopping;
+        forceBtn.onclick = () => run(() => stopTransfer(id, true));
+        btnWrap.append(forceBtn);
+      }
+      heading.append(btnWrap);
     }
     const progress = document.createElement('progress');
     progress.max = 1;
@@ -1007,34 +1035,44 @@ $('showTransfers').onclick = () => {
   renderTransfers();
 };
 
-$('stopAllTransfers').onclick = () =>
-  run(async () => {
-    if (stoppingAll) return;
-    stoppingAll = true;
-    const epoch = accountEpoch;
-    const queue = [...transferRows.keys()].filter(canStop);
-    for (const id of queue) (operations.get(id) ?? newOperation(id)).controller.abort();
+async function stopAllPending(force = false) {
+  if (stoppingAll) return;
+  stoppingAll = true;
+  const epoch = accountEpoch;
+  const queue = [...transferRows.keys()].filter(id =>
+    force ? drafts.some(d => d.id === id && d.state === 'cancel_pending') || canStop(id) : canStop(id),
+  );
+  for (const id of queue) (operations.get(id) ?? newOperation(id)).controller.abort();
+  renderTransfers();
+  async function worker() {
+    let id;
+    while (epoch === accountEpoch && (id = queue.shift())) await stopTransfer(id, force);
+  }
+  try {
+    await Promise.all([worker(), worker()]);
+  } finally {
+    stoppingAll = false;
     renderTransfers();
-    async function worker() {
-      let id;
-      while (epoch === accountEpoch && (id = queue.shift())) await stopTransfer(id);
-    }
-    try {
-      await Promise.all([worker(), worker()]);
-    } finally {
-      stoppingAll = false;
-      renderTransfers();
-    }
-  });
+  }
+}
 
-async function stopTransfer(id) {
+$('stopAllTransfers').onclick = () => run(() => stopAllPending(false));
+if ($('forceStopAllTransfers')) {
+  $('forceStopAllTransfers').onclick = () => run(() => stopAllPending(true));
+}
+
+async function stopTransfer(id, force = false) {
   const op = operations.get(id) ?? newOperation(id);
   if (op.stopping || !canStop(id)) return;
   op.stopping = true;
   op.controller.abort();
-  transfer(id, 'Đã dừng gửi trên máy · đang xác nhận với server');
+  transfer(
+    id,
+    force ? 'Đang ép dừng trên máy…' : 'Đã dừng gửi trên máy · đang xác nhận với server',
+  );
   try {
-    const d = await invoke('stop_draft', { id });
+    const args = force ? { id, force: true } : { id };
+    const d = await invoke('stop_draft', args);
     if (!currentOperation(id, op)) return;
     patch(d);
     op.finished = d.state !== 'cancel_pending';

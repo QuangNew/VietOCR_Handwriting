@@ -2212,7 +2212,7 @@ body.has-pipeline-bar .transfer-toggle {
 
 .transfer-heading {
   display: flex;
-  gap: 12px;
+  gap: 8px;
   align-items: flex-start;
   margin-bottom: 6px;
 }
@@ -2223,10 +2223,22 @@ body.has-pipeline-bar .transfer-toggle {
   overflow-wrap: anywhere;
 }
 
+.transfer-row-btns {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
 .stop-transfer {
   font-size: 11px;
   padding: 5px 8px;
   flex-shrink: 0;
+}
+
+.stop-transfer.force-stop {
+  border-color: color-mix(in srgb, var(--error) 65%, var(--line));
+  color: var(--error);
 }
 
 .transfer-row progress {

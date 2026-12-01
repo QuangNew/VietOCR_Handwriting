@@ -473,14 +473,28 @@ impl Client {
         let correct = *draft.correct.get_or_insert(correct);
         self.save_draft(&draft).await?;
         let bytes = self.transfer_bytes(&draft).await?;
-        let intent = self
+        let intent = match self
             .api_for(
                 Some(owner),
                 reqwest::Method::POST,
                 "/api/v2/intents",
                 Some(Self::intent_metadata(&draft, &layout, correct)),
             )
-            .await?;
+            .await
+        {
+            Ok(value) => value,
+            Err(error) => {
+                // If the gateway/compute explicitly rejected intent creation with an HTTP
+                // status before assigning a job ID, no remote job exists — revert local
+                // intent fields so Stop cancels immediately even while offline.
+                if draft.job_id.is_none() && error.contains("(HTTP ") {
+                    draft.layout = None;
+                    draft.correct = None;
+                    let _ = self.save_draft(&draft).await;
+                }
+                return Err(error);
+            }
+        };
         let job: Uuid = intent["id"]
             .as_str()
             .ok_or("Thiếu job ID")?

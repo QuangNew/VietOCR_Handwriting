@@ -739,12 +739,27 @@ class AppController extends ChangeNotifier {
   void cancel() {
     final token = _cancel;
     final hasAuto = _autoQueue.isNotEmpty || _autoCancels.isNotEmpty;
-    if ((token == null || token.isCancelled) && !hasAuto) return;
+    final stuckDocs = _documents
+        .where((d) => d.status == DocumentStatus.processing)
+        .toList();
+    if ((token == null || token.isCancelled) && !hasAuto && stuckDocs.isEmpty) {
+      return;
+    }
     AppLog.instance.add('OCR', 'Tạm dừng gửi');
     token?.cancel();
+    final queuedIds = Set<String>.from(_autoQueue);
     _autoQueue.clear();
     for (final c in _autoCancels.values) {
       c.cancel();
+    }
+    // Immediately unlock queued or orphaned processing photos so losing Raspberry Pi
+    // connection can never leave any image permanently stuck in processing state.
+    for (final doc in stuckDocs) {
+      if (queuedIds.contains(doc.id) ||
+          (!busy && !_autoCancels.containsKey(doc.id))) {
+        doc.status = DocumentStatus.cancelled;
+        doc.error = '';
+      }
     }
     if (_managedEngine && engine is RemoteEngine) {
       final previous = engine;
@@ -752,6 +767,7 @@ class AppController extends ChangeNotifier {
       unawaited(previous.close());
     }
     progressLabel = 'Đang tạm dừng…';
+    unawaited(flush());
     _notify();
   }
 

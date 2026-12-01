@@ -407,3 +407,45 @@ async fn stop_interrupts_an_inflight_http_request_and_persists_unconfirmed_cance
     );
     server.abort();
 }
+
+#[tokio::test]
+async fn force_cancel_unblocks_stuck_cancel_pending_when_pi_is_offline() {
+    let owner = Uuid::new_v4();
+    let root = Temporary::new();
+    // Point at an unreachable local port so any network cancel call would fail.
+    let client = client("http://127.0.0.1:9".into(), root.0.clone());
+    account(&client, owner).await;
+    let mut draft = client
+        .import(
+            include_bytes!("../../contracts/fixtures/images/test.jpg").to_vec(),
+            "stuck.jpg".into(),
+        )
+        .await
+        .unwrap();
+    let old_req = draft.request_id;
+    draft.state = "cancel_pending".into();
+    draft.job_id = Some(Uuid::new_v4());
+    draft.layout = Some("auto".into());
+    draft.error = "Đã dừng trên máy · chưa xác nhận server: compute_unreachable (HTTP 503)".into();
+    client.save_draft(&draft).await.unwrap();
+
+    // Normal remove/prepare_send refuse cancel_pending until resolved.
+    assert!(client.prepare_send(vec![draft.id]).await.is_err());
+    assert!(client.remove(draft.id).await.is_err());
+
+    // Force-cancel unlocks immediately with zero network traffic.
+    let forced = tokio::time::timeout(Duration::from_secs(2), client.force_cancel_draft(draft.id))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(forced.state, "cancelled");
+    assert_eq!(forced.job_id, None);
+    assert_eq!(forced.layout, None);
+    assert_ne!(forced.request_id, old_req);
+
+    // Draft can now be re-prepared for sending or removed cleanly.
+    let fresh = client.prepare_send(vec![draft.id]).await.unwrap().remove(0);
+    assert_eq!(fresh.state, "draft");
+    client.remove(draft.id).await.unwrap();
+    assert!(client.drafts().await.unwrap().is_empty());
+}

@@ -23,6 +23,7 @@ const http=require('node:http'),fs=require('node:fs/promises'),path=require('nod
       window.activeStops++;window.peakStops=Math.max(window.peakStops,window.activeStops);await new Promise(r=>setTimeout(r,30));window.activeStops--;
       const attempt=(stops.get(d.id)||0)+1;stops.set(d.id,attempt);
       if(mode==='restore'){
+        if(args.force){d.state='cancelled';d.jobId=null;d.error='Đã ép dừng trên máy (mất kết nối server)';return{...d};}
         if(attempt===1)return{...d,state:'cancel_pending',error:'Đã dừng trên máy · chưa xác nhận server'};
         d.state='succeeded';d.text='Kết quả đã hoàn tất trước yêu cầu dừng';return{...d};
       }
@@ -55,6 +56,12 @@ const http=require('node:http'),fs=require('node:fs/promises'),path=require('nod
   await restored.click('[data-stop-id="draft-0"]');await restored.waitForFunction(()=>document.querySelector('#jobState').textContent==='Hoàn tất');
   assert.equal(await restored.inputValue('#text'),'Kết quả đã hoàn tất trước yêu cầu dừng');
   assert.equal(await restored.evaluate(()=>calls.filter(c=>c.name==='send_draft').length),0);
-  assert.deepEqual(errors,[]);console.log('Desktop transfers PASS: in-flight Stop / Stop all, late-result guard, retry pending Stop, completed-result retention, collapse/reopen, and short-screen bounds.');
+  // Offline force-stop escape hatch must immediately unlock stuck cancel_pending drafts
+  const stuck=await page('restore');await stuck.locator('[data-force-stop-id="draft-0"]').waitFor();
+  assert.equal(await stuck.locator('#forceStopAllTransfers').isVisible(),true);
+  await stuck.click('[data-force-stop-id="draft-0"]');
+  await stuck.waitForFunction(()=>document.querySelector('#jobState').textContent==='Đã dừng');
+  assert.equal(await stuck.locator('#send').isDisabled(),false,'force stop must immediately re-enable Send');
+  assert.deepEqual(errors,[]);console.log('Desktop transfers PASS: in-flight Stop / Stop all, offline Force Stop, late-result guard, retry pending Stop, completed-result retention, collapse/reopen, and short-screen bounds.');
  }finally{await browser.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

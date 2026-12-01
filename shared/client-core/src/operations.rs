@@ -118,16 +118,40 @@ impl Client {
         draft.state = "cancel_pending".into();
         draft.error = "Đã dừng trên máy · đang xác nhận với server".into();
         self.save_draft(&draft).await?;
-        match tokio::time::timeout(Duration::from_secs(12), self.cancel_remote(&mut draft)).await {
+        match tokio::time::timeout(Duration::from_secs(6), self.cancel_remote(&mut draft)).await {
             Ok(Ok(())) => {}
             Ok(Err(error)) => {
                 draft.error = format!("Đã dừng trên máy · chưa xác nhận server: {error}")
             }
             Err(_) => {
                 draft.error =
-                    "Đã dừng trên máy · server chưa phản hồi. Thử dừng lại khi có mạng.".into()
+                    "Đã dừng trên máy · server chưa phản hồi. Nhấn Ép dừng để mở khoá ngay.".into()
             }
         }
+        self.save_draft(&draft).await?;
+        Ok(draft)
+    }
+
+    /// Immediately release a stuck/offline draft locally without waiting for Raspberry Pi
+    /// or Compute to become reachable. Generates a fresh request_id so future Send calls
+    /// never collide with any abandoned remote intent.
+    pub async fn force_cancel_draft(&self, id: Uuid) -> Result<Draft, String> {
+        let operation = self.operation(id).await;
+        operation.stop.send_replace(true);
+        let _guard = operation.gate.lock().await;
+        let mut draft = self.draft(id).await?;
+        if matches!(
+            draft.state.as_str(),
+            "succeeded" | "failed" | "cancelled" | "expired"
+        ) {
+            return Ok(draft);
+        }
+        draft.state = "cancelled".into();
+        draft.request_id = Uuid::new_v4();
+        draft.job_id = None;
+        draft.layout = None;
+        draft.correct = None;
+        draft.error = "Đã ép dừng trên máy (mất kết nối server)".into();
         self.save_draft(&draft).await?;
         Ok(draft)
     }
@@ -159,14 +183,28 @@ impl Client {
             draft.job_id = Some(job);
             job
         };
-        let value = self
+        let value = match self
             .api_for(
                 Some(owner),
                 reqwest::Method::DELETE,
                 &format!("/api/v2/intents/{job}/cancel"),
                 Some(json!({})),
             )
-            .await?;
+            .await
+        {
+            Ok(v) => v,
+            Err(error)
+                if error.contains("HTTP 404")
+                    || error.contains("HTTP 410")
+                    || error.contains("intent_expired")
+                    || error.contains("not_found") =>
+            {
+                draft.state = "cancelled".into();
+                draft.error.clear();
+                return Ok(());
+            }
+            Err(error) => return Err(error),
+        };
         let state = value["state"]
             .as_str()
             .unwrap_or(if value["released"] == true {

@@ -213,8 +213,17 @@ async fn prepare_send(state: State<'_, Desktop>, ids: Vec<Uuid>) -> Result<Vec<D
     state.client().await.prepare_send(ids).await
 }
 #[tauri::command]
-async fn stop_draft(state: State<'_, Desktop>, id: Uuid) -> Result<Draft, String> {
-    state.client().await.cancel_draft(id).await
+async fn stop_draft(
+    state: State<'_, Desktop>,
+    id: Uuid,
+    force: Option<bool>,
+) -> Result<Draft, String> {
+    let client = state.client().await;
+    if force.unwrap_or(false) {
+        client.force_cancel_draft(id).await
+    } else {
+        client.cancel_draft(id).await
+    }
 }
 #[tauri::command]
 async fn save_text(state: State<'_, Desktop>, id: Uuid, text: String) -> Result<(), String> {
