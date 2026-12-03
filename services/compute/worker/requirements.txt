@@ -4,7 +4,7 @@ numpy>=2.5.5; python_version >= "3.12"
 numpy>=2.4.6,<2.5; python_version < "3.12"
 Pillow>=13.0.0
 opencv-python-headless>=5.1.0.95
-scipy>=1.13
+scipy>=1.18.1
 transformers>=5.23.0
 sentencepiece>=0.2.3
 safetensors>=0.4
