@@ -1,5 +1,5 @@
 # Reuse the existing server CUDA environment; do not install a second torch wheel by default.
-torch>=2.6
+torch>=2.15.0
 numpy>=2.5.5; python_version >= "3.12"
 numpy>=2.4.6,<2.5; python_version < "3.12"
 Pillow>=13.0.0
