@@ -17,6 +17,13 @@
 
 ---
 
+## Demo video
+
+https://github.com/user-attachments/assets/d5c0df99-a884-40f4-b5ac-f768626e73ed
+
+---
+
+
 ## Kiến trúc hệ thống
 
 ```mermaid
