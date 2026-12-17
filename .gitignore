@@ -9,4 +9,5 @@ __pycache__/
 /services/gateway/config.local.json
 /services/gateway/secrets/
 /services/gateway/runtime/
+/infra/raspberry/a4/rectify.so*
 VietnameseOCRTextCorrection/

@@ -4,7 +4,12 @@
 set -eu
 [ "$(id -u)" -eq 0 ] || { echo 'Run with sudo' >&2; exit 1; }
 systemctl daemon-reload
-for unit in vietocr-camera@desk.service vietocr-gateway.service vietocr-tunnel.service; do
+set -- vietocr-camera@desk.service vietocr-gateway.service vietocr-tunnel.service
+# Only include the scanner on a Pi configured to use the local A4 adapter.
+if grep -q 'http://127\.0\.0\.1:18080"' /etc/vietocr/gateway.json; then
+    set -- "$@" vietocr-a4.service
+fi
+for unit in "$@"; do
     systemctl cat "$unit" >/dev/null
 done
 if systemctl cat NetworkManager.service >/dev/null 2>&1; then
@@ -15,7 +20,7 @@ if systemctl cat NetworkManager.service >/dev/null 2>&1; then
     done
 fi
 systemctl daemon-reload
-systemctl reset-failed vietocr-camera@desk.service vietocr-gateway.service vietocr-tunnel.service
-systemctl enable --now vietocr-camera@desk.service vietocr-gateway.service vietocr-tunnel.service
-systemctl is-enabled vietocr-camera@desk.service vietocr-gateway.service vietocr-tunnel.service
-systemctl is-active vietocr-camera@desk.service vietocr-gateway.service vietocr-tunnel.service
+systemctl reset-failed "$@"
+systemctl enable --now "$@"
+systemctl is-enabled "$@"
+systemctl is-active "$@"

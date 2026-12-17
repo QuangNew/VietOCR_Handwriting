@@ -40,6 +40,8 @@ There is one upstream connection per active camera, regardless of viewer count. 
 
 The broker supports native UVC zero/FF padding after the JPEG EOI marker. It preserves the exact frame bytes. It also checks µStreamer `/state`; an offline placeholder must not become a new photo. A snapshot waits for a fresh frame after the request and returns original dimensions/SHA-256 in headers. No intent, upload to compute or OCR credit is created by a capture.
 
+For a fixed A4 tray, the [optional Pi rectifier](../../infra/raspberry/README.md#can-a4) sits between µStreamer and the broker. With the `desk` upstream set to `http://127.0.0.1:18080`, both preview and snapshots use its 840 × 1188 JPEGs. The gateway hashes and relays those bytes unchanged.
+
 Camera URLs are configured loopback origins, not user-supplied fetch targets. Never expose raw port 8080 on the Internet. Gateway routes require a Google bearer header, including the video route; URL tokens are not accepted. The Tauri/Flutter viewers read authenticated binary HTTP streams. A bare HTML `<img src>` cannot add this Authorization header.
 
 ```sh

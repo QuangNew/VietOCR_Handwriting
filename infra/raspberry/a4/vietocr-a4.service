@@ -1,0 +1,32 @@
+[Unit]
+Description=VietOCR desk A4 rectification
+Wants=vietocr-camera@desk.service
+After=vietocr-camera@desk.service
+Before=vietocr-gateway.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=vietocr
+Group=vietocr
+WorkingDirectory=/opt/vietocr/a4
+ExecStart=/usr/bin/python3 -IB /opt/vietocr/a4/scan.py /etc/vietocr/a4-desk.json
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+LimitNOFILE=64
+TasksMax=24
+MemoryMax=192M
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -130,10 +130,10 @@ các file được Git theo dõi.
 
 | Thành phần | Hiện trạng |
 |---|---|
-| Windows | Tauri 2/Rust 4.0.2, `apps/desktop/dist/vietocr-desktop.exe` |
-| Android | Flutter 4.1.0+21, `apps/android/dist/VietOCR-4.1.0-refactor-arm64.apk` |
+| Windows | Tauri 2/Rust 4.1.1, `apps/desktop/dist/vietocr-desktop.exe` |
+| Android | Flutter 4.1.1+22, `apps/android/dist/VietHandOCR-Android-v1.1.0-arm64.apk` |
 | Raspberry | Gateway và webcam đang chạy bằng systemd trên `rasp4gb` |
-| Webcam | USB native MJPEG 1920 × 1080 @ 30; client xem/chụp qua Pi |
+| Webcam | MJPEG 1920 × 1080 @ 30. Với khay `desk`, Pi nắn trang A4 thành 840 × 1188 cho cả xem và chụp. |
 | Database | Supabase, migrations v2 đã áp dụng; không chạy lại/reset |
 | Model | ML_s44 trên compute; client không chứa model |
 | TFT/còi | GPIO **tắt** theo yêu cầu vì chưa nối dây |
@@ -161,7 +161,7 @@ Không xoá tài khoản, tạo lại project Supabase hay chạy migration từ
 |---|---|---|
 | App desktop / Android | Thiết bị người dùng | Đăng nhập Google, xem camera Pi, giữ ảnh nháp và gửi ảnh khi bạn bấm Gửi |
 | **Gateway** viết bằng Rust | Raspberry | Người gác cổng: kiểm phiên Google, ban/hạn mức, chuyển ảnh cho compute |
-| **µStreamer** | Raspberry | Đọc JPEG từ webcam USB; gateway chia sẻ luồng hình này cho app |
+| **µStreamer và vietocr-a4** | Raspberry | Đọc JPEG từ webcam USB, nắn trang A4 rồi chuyển cho gateway chia sẻ với app |
 | **Compute/API** viết bằng C# | Windows | Nhận ảnh từ Pi, quản lý hàng đợi, giao cho worker và trả kết quả |
 | **Worker Python** | Windows | Tiến trình nạp model AI để đọc chữ; một worker xử lý một ảnh tại một thời điểm |
 | **Web admin** viết bằng Next.js | Windows, trình duyệt | Cho bạn xem tải, job, tài khoản, hạn mức và thêm/dừng worker |
@@ -202,7 +202,8 @@ Pi không phải máy chạy model AI.
 | `http://127.0.0.1:3000` | Mở trình duyệt **trên máy Windows server** để quản trị |
 | `http://127.0.0.1:5080/api/health/live` | Kiểm API compute ngay trên Windows |
 | `http://127.0.0.1:5082/health/live` | Kiểm gateway ngay trên Pi, bằng SSH |
-| `http://127.0.0.1:8080` | Nguồn webcam nội bộ trên Pi; app không nhập địa chỉ này |
+| `http://127.0.0.1:8080` | Webcam gốc nội bộ trên Pi |
+| `http://127.0.0.1:18080` | Luồng A4 nội bộ trên Pi. Chỉ gateway dùng cổng này. |
 
 `3000`, `5080`, `5082`, `8080` là **cổng**: nhiều chương trình trên cùng máy
 có thể nhận kết nối ở những cổng khác nhau. Tunnel tự nối tên miền tới đúng
@@ -213,8 +214,8 @@ Không tạo thêm tên miền cho web admin trong hướng dẫn này.
 
 - Webcam cắm **Pi**, không mở camera điện thoại/máy tính. Các tài khoản hợp lệ
   dùng chung khung nhìn; file import và bản nháp vẫn riêng từng tài khoản.
-- Chụp, review 3 giây/Skip, crop, lật, đen trắng, tối ưu chỉ tạo **bản nháp**.
-  Chọn ảnh bằng checkbox rồi nhấn **Gửi**. Không giới hạn danh sách ở 10 ảnh.
+- Tắt **Tự động gửi OCR** trước khi chụp nếu muốn tạo bản nháp rồi tự chọn ảnh
+  và nhấn **Gửi**. Khi bật, app có thể gửi ngay khi chụp thành công.
 - Ảnh luôn qua Pi theo khối tối đa 1 MiB. Compute kiểm hash/ảnh, lưu bền vững
   rồi commit lượt. Pi không giữ hàng nghìn ảnh trong RAM.
 - Client chủ động đọc kết quả từ compute bằng vé chỉ cho một job/user/session,
@@ -243,7 +244,7 @@ API v1 mặc định tắt; không bật fallback gửi OCR đi tắt Pi.
 
 ```powershell
 Test-Path apps/desktop/dist/vietocr-desktop.exe
-Test-Path apps/android/dist/VietOCR-4.1.0-refactor-arm64.apk
+Test-Path apps/android/dist/VietHandOCR-Android-v1.1.0-arm64.apk
 Test-Path services/compute/.venv/Scripts/python.exe
 Test-Path services/compute/server.local.json
 Test-Path .toolchain/cloudflared/cloudflared-windows-amd64.exe
@@ -338,7 +339,8 @@ cloudflared ARM64 đã đối chiếu checksum. Lấy bundle `vietocr-gateway-li
 ở workflow `Refactor foundation`, giải nén rồi dùng installer của repo hiện tại
 và private pairing. Không cài Rust/.NET/Node/PyTorch lên Pi. Thư mục config
 staging phải0700 trước SCP; giữ token live0600. Các service/config mẫu ở
-`infra/raspberry/`. Máy Pi hiện tại đã cài các phần này.
+`infra/raspberry/`. Để cài thêm bộ nắn trang A4 sau khi gateway đã chạy, xem mục 9.1.
+Máy Pi hiện tại đã cài các phần này.
 
 ## 4. Supabase và Google
 
@@ -1139,7 +1141,7 @@ biến một SSH forward đã tắt thành kết nối Internet.
 | Thành phần | Sau khi bật máy có tự chạy không? | Bạn cần làm gì? |
 |---|---|---|
 | Pi kết nối Wi-Fi đã lưu | Có, profile đã bật autoconnect | Cấp nguồn, chờ vào đúng mạng có Internet |
-| Webcam Pi, Rust gateway, tunnel Pi | Có, ba systemd service đã enable | Không phải SSH để mở lại; kiểm mục 8.7 khi nghi ngờ lỗi |
+| Webcam Pi, nắn A4, Rust gateway, tunnel Pi | Có, cả bốn dịch vụ tự bật | Kiểm mục 8.7 khi nghi ngờ lỗi |
 | Backend C# + model + web admin trên laptop | Chưa | Mở `services/compute/Run-Server.cmd` và giữ terminal chạy |
 | Tunnel compute trên laptop | Chưa | Chạy `pwsh -File tools/Start-ComputeTunnel.ps1` |
 | Trình duyệt web admin | Mở khi cần quản trị | Vào `http://127.0.0.1:3000` trên laptop |
@@ -1183,17 +1185,17 @@ biến một SSH forward đã tắt thành kết nối Internet.
 nhập mật khẩu Pi (không hiện ký tự khi gõ), rồi chạy:
 
 ```sh
-systemctl is-active vietocr-camera@desk.service vietocr-gateway.service vietocr-tunnel.service
+systemctl is-active vietocr-camera@desk.service vietocr-a4.service vietocr-gateway.service vietocr-tunnel.service
 ```
 
-Đạt khi có ba dòng `active`. Có thể gõ `exit` để đóng SSH; các dịch vụ vẫn
+Đạt khi có bốn dòng `active`. Có thể gõ `exit` để đóng SSH. Các dịch vụ vẫn
 chạy. Nếu không SSH được bằng hostname, dùng IP Pi theo mục 0.3. Nếu app
 báo không có công suất, kiểm cả worker laptop lẫn hai tunnel, không chỉ
 nhìn camera Pi có hình hay không.
 
 Máy laptop phải bật và không ngủ trong lúc xử lý OCR. Đóng trình duyệt admin
 không tắt server; đóng/dừng terminal server thì có. Laptop reboot sẽ cần
-làm lại bước 3–6; Pi reboot chỉ cần tự vào lại Wi-Fi và chờ ba service lên.
+làm lại bước 3–6. Pi reboot chỉ cần tự vào lại mạng và chờ bốn dịch vụ chạy.
 
 ### 8.5 Đang dùng thì sửa cấu hình hoặc restart thế nào?
 
@@ -1202,6 +1204,7 @@ làm lại bước 3–6; Pi reboot chỉ cần tự vào lại Wi-Fi và chờ 
 | `services/compute/server.local.json`, gồm pairing | Dừng/mở lại launcher Windows theo 8.1 |
 | `/etc/vietocr/gateway.json` | Check-config, restart `vietocr-gateway.service` |
 | `/etc/vietocr/camera-desk.env` | Restart `vietocr-camera@desk.service` |
+| `/etc/vietocr/a4-desk.json` | Restart `vietocr-a4.service`, mở lại cửa sổ camera |
 | `compute.yml` | Helper compute `-Stop`, rồi chạy helper lại |
 | `pi.yml` | Dùng installer tunnel với file mới, kiểm log service |
 | Worker/giới hạn trên dashboard | Dùng đúng nút Save/Thêm/Dừng; theo dõi phản hồi, không mặc định cần reboot Pi |
@@ -1248,12 +1251,12 @@ connector tiếp tục thử lại. Đây là kiểm cấu hình và dịch vụ
 **Bình thường không chạy lại các lệnh cài đặt.** Để kiểm trên Pi:
 
 ```sh
-systemctl is-enabled vietocr-camera@desk.service vietocr-gateway.service vietocr-tunnel.service
-systemctl is-active vietocr-camera@desk.service vietocr-gateway.service vietocr-tunnel.service
+systemctl is-enabled vietocr-camera@desk.service vietocr-a4.service vietocr-gateway.service vietocr-tunnel.service
+systemctl is-active vietocr-camera@desk.service vietocr-a4.service vietocr-gateway.service vietocr-tunnel.service
 nmcli -t -f NAME,TYPE,AUTOCONNECT connection show
 ```
 
-Hai lệnh đầu lần lượt cần ba `enabled` và ba `active`. Lệnh cuối chỉ in tên
+Trên Pi có bộ nắn A4, hai lệnh đầu lần lượt cần bốn `enabled` và bốn `active`. Lệnh cuối chỉ in tên
 mạng/profile, không in mật khẩu; profile Wi-Fi cần có `yes`.
 
 Nếu cài lại Pi hoặc lỡ disable service, chép script từ Windows, **sau khi đã
@@ -1274,7 +1277,7 @@ Nếu `sudo` hỏi, nhập mật khẩu Pi. Script không nạp lại token, kh�
 không reboot; nó enable/start các service đã cài và bật autoconnect cho
 profile Wi-Fi đang hoạt động. Muốn đổi Wi-Fi: trên desktop Raspberry Pi OS,
 bấm biểu tượng mạng góc phải → chọn tên Wi-Fi → nhập mật khẩu → Connect;
-kiểm Internet rồi kiểm lại ba service. Không đưa mật khẩu Wi-Fi vào Git.
+kiểm Internet rồi kiểm lại các dịch vụ. Không đưa mật khẩu Wi-Fi vào Git.
 
 Nếu một service không `active`, xem đúng log của nó:
 
@@ -1282,6 +1285,7 @@ Nếu một service không `active`, xem đúng log của nó:
 journalctl -u vietocr-gateway.service -n 30 --no-pager
 journalctl -u vietocr-tunnel.service -n 30 --no-pager
 journalctl -u vietocr-camera@desk.service -n 30 --no-pager
+journalctl -u vietocr-a4.service -n 30 --no-pager
 ```
 
 Không xoá file cấu hình/token để chữa lỗi Wi-Fi. GPIO TFT/còi vẫn **tắt**;
@@ -1296,7 +1300,7 @@ không cần bật GPIO để các dịch vụ tự khởi động.
 **Tab C / Pi:**
 
 ```sh
-systemctl is-active vietocr-camera@desk.service vietocr-gateway.service
+systemctl is-active vietocr-camera@desk.service vietocr-a4.service vietocr-gateway.service
 curl -f http://127.0.0.1:5082/health/live
 v4l2-ctl --list-devices
 v4l2-ctl -d /dev/video0 --list-formats-ext
@@ -1309,7 +1313,20 @@ không tự bảo đảm camera mới có cùng số `/dev/video0` sau reboot.
 
 Service dùng `/etc/vietocr/camera-desk.env`, MJPEG/HW encoder, 1920×1080@30,
 3 buffers, 1 worker, `--slowdown` khi không có viewer. Không mở µStreamer tay
-cùng lúc service đang giữ webcam. Không publish raw 8080.
+cùng lúc service đang giữ webcam. Giữ cả 8080 và 18080 trên loopback.
+
+#### Xem và chụp riêng tờ A4
+
+Trên `rasp4gb` đã bật sẵn. Đặt A4 dọc sát các chốt, để giấy phẳng, rút tay ra
+và chờ khoảng một giây. Chọn **Webcam Raspberry**. Khi xem và khi bấm chụp,
+app nhận trang 840 × 1188 đã bù độ cong ống kính và chỉnh phối cảnh. Các dải
+đen hai bên trong cửa sổ ngang chỉ là nền hiển thị. Ảnh lưu không có dải đen.
+
+Vị trí khay là mốc cố định. Pi dò các cạnh gần mốc và giữ khung khi tay che
+mép giấy. Nếu đổi góc camera nhiều hoặc giấy ra ngoài khung, chỉnh lại theo
+[hướng dẫn hiệu chuẩn và cài lại trên Pi](infra/raspberry/README.md#can-a4).
+Sau khi cài lại gateway với cấu hình gốc 8080, chạy lại bước bật A4 ở đó.
+Giữ chữ cách mép vài mm. Nếu mất góc giấy, nâng webcam trước khi hiệu chuẩn.
 
 Lưu ý hạn mức hotspot 4GB/ngày: stream qua Cloudflare dùng Internet ở cả đường
 Pi gửi lên và client xem. Ví dụ frame250KiB ×30FPS khoảng7,3MiB/giây, hơn25GiB/
@@ -1348,15 +1365,14 @@ Tài khoản đã xác minh có thể sửa bản nháp offline; gửi/camera c�
 Trên máy này URL test 15082 đã được trả về URL production.
 
 EXE không cần Python/Node/model/BLE. Cần WebView2, máy này đã có.
-Build source cần Rust MSVC 1.94+, C++ Build Tools/Windows SDK. Có thể lấy EXE
-từ GitHub Actions `Refactor foundation` thay vì tải toolchain lớn.
+Bản Windows trên GitHub được build với Rust MSVC 1.94 và Windows SDK.
 Frontend desktop là HTML/CSS/JS tĩnh do Rust phục vụ, không chạy Next.js/Node.
-Artifact CI hiện giữ 3 ngày. Nếu đã hết hạn, vào Actions → Refactor foundation →
-Run workflow trên nhánh `refactor` để tạo bản mới; giữ bản đã tải trong `dist`.
+Tải bản Windows x64 và Android ARM64 ở [GitHub Releases](https://github.com/QuangNew/VietOCR_Handwriting/releases).
+Tag `v1.1.0` đóng gói hai ứng dụng phiên bản `4.1.1`.
 
 ### 9.3 Cài và đăng nhập Android
 
-File APK ARM64 ở **`apps/android/dist/VietOCR-4.1.0-refactor-arm64.apk`**.
+File APK ARM64 ở **`apps/android/dist/VietHandOCR-Android-v1.1.0-arm64.apk`**.
 Đây là bản ARM64, Android tối thiểu 8.0/API26. APK hiện dùng ký sideload,
 chưa phải bản phát hành Play Store.
 
@@ -1369,7 +1385,7 @@ hộp thoại cấp quyền của chính máy tính bạn. Chạy ở root repo:
 
 ```powershell
 adb devices
-adb install -r apps/android/dist/VietOCR-4.1.0-refactor-arm64.apk
+adb install -r apps/android/dist/VietHandOCR-Android-v1.1.0-arm64.apk
 ```
 
 **Đạt khi:** `adb devices` có máy ở trạng thái `device`, lệnh cài trả `Success`.
@@ -1393,10 +1409,10 @@ Thực hiện lần đầu với **một ảnh** để biết toàn bộ đườ
 
 1. Trong desktop nhấn **Camera Raspberry** và chọn webcam. Trên Android nhấn
    **Chụp tài liệu**. Nếu Pi có nhiều webcam, chọn trong màn chụp.
-2. Đặt giấy đủ sáng, giữ cố định, chờ hình hiện. Có thể bật **Lật gương**
-   nếu muốn đổi trái–phải; hướng này được áp dụng vào ảnh lưu.
-3. Nhấn **Chụp ảnh**. App xem ảnh vừa chụp khoảng 3 giây rồi trở lại preview;
-   **Bỏ qua · Chụp tiếp** kết thúc review sớm, ảnh đã chụp vẫn vào nháp.
+2. Tắt **Tự động gửi OCR** để thử mà chưa dùng lượt. Giữ giấy đủ sáng và
+   đặt đúng khay A4. Để **Lật gương** tắt nếu đang đọc được chữ đúng chiều.
+3. Nhấn **Chụp ảnh**. App xem lại trang vừa chụp khoảng 0,5 giây rồi trở lại
+   preview. **Bỏ qua · Chụp tiếp** kết thúc xem lại sớm, ảnh vẫn vào nháp.
 4. Cửa sổ camera giữ mở cho lần chụp tiếp. Đóng cửa sổ này khi đã chụp đủ.
    Đến đây **chưa có request OCR, chưa tính lượt**.
 5. Mở ảnh nháp trong danh sách. Dùng **Chọn ảnh** trên Android hoặc **Tải ảnh lên**
@@ -1529,7 +1545,7 @@ offline, spool full và p95 trong một đợt soak có giới hạn.
 Kiểm giá trị credential hiện dùng, không in chúng:
 
 ```powershell
-services/compute/.venv/Scripts/python.exe -X utf8 tools/check_client_secrets.py apps/desktop/dist/vietocr-desktop.exe apps/android/dist/VietOCR-4.1.0-refactor-arm64.apk
+services/compute/.venv/Scripts/python.exe -X utf8 tools/check_client_secrets.py apps/desktop/dist/vietocr-desktop.exe apps/android/dist/VietHandOCR-Android-v1.1.0-arm64.apk
 services/compute/.venv/Scripts/python.exe -X utf8 tools/check_public_access.py
 ```
 
@@ -1584,14 +1600,12 @@ Desktop: `cd apps/desktop/src-tauri; cargo build --release --locked` bằng MSVC
 Máy này dùng CI, không tải C++ SDK mới. CI là máy build tự động của GitHub;
 không phải worker chạy OCR trên laptop.
 
-### 12.2 Lấy EXE từ GitHub Actions
+### 12.2 Lấy EXE từ GitHub Releases
 
-1. Mở repo GitHub → **Actions → Refactor foundation**.
-2. Chọn run thành công trên nhánh `refactor`. Nếu artifact hết hạn 3 ngày,
-   **Run workflow**, chọn branch `refactor`, chờ build mới thành công.
-3. Trong phần **Artifacts**, tải `vietocr-desktop-windows`, giải nén.
-4. Đóng app desktop đang mở, giữ bản EXE trước nếu cần quay lại, chép EXE mới
-   vào `apps/desktop/dist/vietocr-desktop.exe`.
+1. Mở [bản v1.1.0](https://github.com/QuangNew/VietOCR_Handwriting/releases/tag/v1.1.0).
+2. Trong **Assets**, tải `VietHandOCR-Desktop-v1.1.0-windows-x64.exe`.
+3. Đóng app desktop, giữ bản EXE trước nếu cần quay lại.
+4. Đổi tên file vừa tải thành `vietocr-desktop.exe` rồi chép vào `apps/desktop/dist/`.
 5. Mở lại bằng `apps/desktop/Run-Desktop.cmd`. App không cần môi trường Python AI;
    Python/weights chỉ nằm ở compute Windows.
 
