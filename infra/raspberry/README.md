@@ -50,7 +50,7 @@ Nó chạy mã auth/relay thật nhưng **không phải 1000 Google login/Supaba
 
 Trên `rasp4gb` đã cài sẵn. Đặt giấy A4 dọc sát chốt, rút tay và đợi một giây.
 Mở **Camera Raspberry** để kiểm tra cả dòng đầu lẫn dòng cuối. Nếu thấy trọn
-trang, bỏ qua phần này. Ảnh xem và ảnh lưu đều là JPEG 840 × 1188.
+trang, bỏ qua phần này. Ảnh xem và ảnh lưu đều là JPEG với kích thước tùy phần giấy và nền nhìn thấy.
 
 Webcam gửi MJPEG 1920 × 1080 cho µStreamer ở cổng 8080. Bộ nắn ảnh dùng
 mốc khay, dò thêm các dịch chuyển nhỏ, bù méo ống kính và phối cảnh trong
@@ -58,11 +58,33 @@ một lần lấy mẫu. Gateway lấy luồng đã nắn ở cổng 18080 và c
 client. Giữ cả hai cổng trên loopback. Không đưa chúng vào Cloudflare Tunnel.
 Khi đóng camera, Pi ngừng nắn ảnh. Tải ảnh từ máy vẫn giữ nguyên ảnh của bạn.
 
+### Nới lề A4
+
+Với khay hiện tại, `"expand_percent": 10` trong `/etc/vietocr/a4-desk.json`
+nới thêm tối đa 5% mỗi cạnh quanh bốn góc tính từ giao điểm các mép giấy.
+Khi có đủ nền, trang sau nắn là 924 × 1306. Nếu không đủ nền, Pi giảm lề.
+Nếu một góc nằm ngoài khung, Pi cắt vùng chữ nhật trên ảnh gốc quanh vị trí
+giấy ước lượng, giữ nền thật, không đệm trắng. Để nắn đủ trang, cần thấy cả
+bốn góc. Khi mép bị che, hệ thống có thể giữ mốc cũ hoặc ước lượng từ ba cạnh.
+Dùng số nguyên 0–25. Đặt 0 hoặc bỏ trường này để dùng khung cũ 840 × 1188
+với `inset`. Cài lại giữ cấu hình cũ nên khi nâng cấp cần thêm trường này
+vào file trên Pi và kiểm tra theo bước 5 bên dưới.
+
+### Chỉnh độ nét
+
+Mặc định tắt làm nét. Nếu bật, Pi làm nét sau khi nắn trang, trước khi nén JPEG cho cả xem và chụp.
+Trong `/etc/vietocr/a4-desk.json`, thêm hoặc sửa dòng `"sharpen": 0,`
+ngay trước dòng `"quality"`. Dùng số nguyên từ 0 đến 100. Nếu chưa có
+trường này, mặc định là 0. Đặt 0 để tắt hoặc thử 35 nếu nét bút có viền
+sáng. Làm theo các bước 3–6 bên dưới, chỉ sửa `sharpen` và giữ nguyên
+`corners`. Thay đổi áp dụng cho mọi người dùng camera và những ảnh chụp mới.
+Nếu chữ đã mất chi tiết do sai tiêu cự hoặc rung, hãy chỉnh webcam trước.
+
 ### Khi di chuyển camera hoặc đổi khay
 
 1. Đặt một tờ A4 mẫu. Nâng camera đến khi nhìn rõ cả bốn góc, chừa một
    khoảng nền nhỏ quanh giấy. Nếu góc giấy nằm ngoài cảm biến, phần mềm
-   sẽ cắt bớt lề dưới và không thể khôi phục chữ ở ngoài khung.
+   không thể khôi phục chữ ở ngoài khung.
 2. Mở PowerShell, chạy `ssh -N -L 127.0.0.1:16784:127.0.0.1:8080 admin@rasp4gb`.
    Nhập mật khẩu Pi và giữ cửa sổ mở. Trên laptop mở
    [ảnh gốc](http://127.0.0.1:16784/snapshot), lưu ảnh rồi mở bằng Paint.
@@ -77,7 +99,7 @@ Khi đóng camera, Pi ngừng nắn ảnh. Tải ảnh từ máy vẫn giữ ngu
 
 4. Thay bốn cặp số trong `corners` theo thứ tự **trên trái, trên phải,
    dưới phải, dưới trái**. Giữ `track` bằng 1 để dò mép gần vị trí khay.
-   `radial` là hệ số méo của webcam hiện tại. `inset` bằng 8 bỏ khoảng
+   `radial` là hệ số méo của webcam hiện tại. Khi tắt nới lề, `inset` bằng 8 bỏ khoảng
    2 mm lề để tránh chốt. Nhấn Ctrl+O, Enter rồi Ctrl+X.
 5. Kiểm tra trên một khung thật rồi khởi động lại bộ nắn ảnh nếu kiểm tra đạt.
 
@@ -115,7 +137,7 @@ systemctl is-enabled vietocr-a4.service
 curl -fsS http://127.0.0.1:18080/state
 ```
 
-Kết quả cần có `OK` sau 6 bài kiểm tra, `Camera desk: a4`, `enabled` và
+Kết quả cần có `OK` sau 8 bài kiểm tra, `Camera desk: a4`, `enabled` và
 `"online": true`. Cài lại giữ nguyên file hiệu chuẩn trong `/etc/vietocr`.
 Trong thư mục bộ nắn ảnh, chạy `sudo sh install.sh raw` để quay về webcam
 gốc hoặc `sudo sh install.sh` để bật lại A4 sau khi cài lại gateway.

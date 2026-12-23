@@ -14,6 +14,8 @@ from time import monotonic
 
 LOOPBACK = "127.0.0.1"
 MAX_BYTES = 4 * 1024 * 1024
+# TurboJPEG needs worst-case capacity even for small compressed pages.
+OUTPUT_CAPACITY = 5 * 1024 * 1024
 
 
 class Scanner:
@@ -28,7 +30,7 @@ class Scanner:
         lib.a4_close.argtypes = [ct.c_void_p]
         lib.a4_close.restype = None
         self.lib = lib
-        self.output = ct.create_string_buffer(MAX_BYTES)
+        self.output = ct.create_string_buffer(OUTPUT_CAPACITY)
         self.source = json.loads(Path(profile).read_text())["source"]
         self.handle = lib.a4_open(os.fsencode(profile))
         if not self.handle:
@@ -42,7 +44,7 @@ class Scanner:
     def rectify(self, data):
         if not self.handle or not 16 <= len(data) <= MAX_BYTES:
             raise ValueError("Invalid camera frame")
-        size = self.lib.a4_frame(self.handle, data, len(data), self.output, MAX_BYTES)
+        size = self.lib.a4_frame(self.handle, data, len(data), self.output, OUTPUT_CAPACITY)
         if not 16 <= size <= MAX_BYTES:
             raise ValueError("Invalid JPEG or unexpected source dimensions")
         return self.output[:size]

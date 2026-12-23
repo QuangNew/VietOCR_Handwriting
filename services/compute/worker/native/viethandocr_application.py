@@ -3754,7 +3754,13 @@ def scanner_keep_ink(strong, weak, paper, contrast, blue_vote, char_height):
                 (contextual & reliable | contextual_mark) & ~edge_fragment & ~flat_frame_edge
             )
             word_candidates = keep & body & reliable & ~supported & (nearby < 0.42 * areas)
-            word_candidates &= (heights >= 0.65 * char_height) & (heights <= 5.0 * char_height)
+            # Cursive words can join ascenders, descenders and tone marks.
+            # Keep the existing proximity checks and require strong ink for
+            # components taller than the usual word limit.
+            tall_ink = (dark_votes > .55 * areas) & (areas > .8 * char_height**2)
+            word_candidates &= (heights >= 0.65 * char_height) & (
+                (heights <= 5 * char_height) | (tall_ink & (heights <= 7 * char_height))
+            )
             word_candidates &= (widths >= 0.75 * char_height) & (widths <= 10 * char_height)
             word_candidates &= (dark_votes >= np.ceil(0.2 * areas)) & (
                 areas >= 0.12 * char_height**2
@@ -4023,8 +4029,51 @@ def scanner_trim_working(gray, mask, matrix, char_height):
     return (gray[top:bottom, left:right].copy(), mask[top:bottom, left:right].copy(), trim @ matrix)
 
 
+def scanner_remove_tray(mask):
+    """Exclude long tray edges before they connect unrelated handwriting rows."""
+    height, width = mask.shape
+    _, labels, stats, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8))
+    x, y, w, h, area = stats.T
+    side = (x + w < .18 * width) | (x > .82 * width)
+    borders = side & (h > .55 * height) & (h > 6 * w) & (area < h * width * .014)
+    # The top/bottom rim can join both sides into one connected component.
+    # Never discard a large component running through the writing area.
+    frames = (h > .7 * height) & (w > .72 * width) & (area < height * width * .035)
+    if frames.any():
+        core = labels[height//8:7*height//8, width//6:5*width//6]
+        frames[np.unique(core)] = False
+        borders |= frames
+    borders[0] = False
+    if not borders.any():
+        return mask
+    # Small disconnected pieces of the rim at image corners.
+    borders |= side & ((y > .98 * height) | (y+h < .02 * height)) & (w < .04 * width)
+    clean = mask & ~borders[labels]
+    # Only ignore an isolated, closed tray tag below a substantial body
+    # of writing. Preserve unboxed notes, nearby text and single-line inputs.
+    if clean[:int(.8 * height)].sum() < .004 * width * height:
+        return clean
+    tags = ((y > .89 * height) & ((x + w < .24 * width) | (x > .76 * width))
+            & (w > .035 * width) & (w < .11 * width) & (h < .06 * height)
+            & (w > h) & (w < 3 * h))
+    for i in np.flatnonzero(tags):
+        left, top, cw, ch, _ = stats[i]
+        if clean[top - 2 * ch:top].any():
+            continue
+        region = np.s_[top:top+ch, left:left+cw]
+        contours, _ = cv2.findContours((labels[region] == i).astype(np.uint8),
+                                      cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        contour = max(contours, key=cv2.contourArea)
+        rw, rh = cv2.minAreaRect(contour)[1]
+        if cv2.contourArea(contour) > .75 * rw * rh and min(rw, rh) > 5:
+            inside = np.zeros((ch, cw), np.uint8)
+            cv2.drawContours(inside, [contour], -1, 1, cv2.FILLED)
+            clean[region][inside != 0] = False
+    return clean
+
+
 # Chọn mức tiền xử lý
-def preprocess_document(image, config=DocumentScannerConfig(), *, mode="auto"):
+def preprocess_document(image, config=DocumentScannerConfig(), *, mode="auto", filter_tray=False):
     """Trả ảnh dùng cho Native, ảnh mức xám, mask và tọa độ ánh xạ."""
     if mode not in {"legacy", "auto", "scanner"}:
         raise ValueError("Chọn chế độ tiền xử lý legacy, auto hoặc scanner.")
@@ -4089,6 +4138,8 @@ def preprocess_document(image, config=DocumentScannerConfig(), *, mode="auto"):
             metrics.update(component_metrics)
             if np.count_nonzero(strong & ~source_foreground) > 0.1 * max(1, int(strong.sum())):
                 review_flags.append("discarded_strong_candidates")
+        if filter_tray:
+            source_foreground = scanner_remove_tray(source_foreground)
         discarded = weak & ~source_foreground
         if discarded.sum() > 0.25 * max(1, int(source_foreground.sum())):
             review_flags.append("ambiguous_faint_ink")

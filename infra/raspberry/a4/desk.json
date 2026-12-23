@@ -3,6 +3,8 @@
   "corners": [[549, 14], [1273, 28], [1239, 1097], [492, 1046]],
   "radial": 0.19,
   "inset": 8,
+  "expand_percent": 10,
   "track": 1,
+  "sharpen": 0,
   "quality": 92
 }

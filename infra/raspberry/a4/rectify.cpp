@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <memory>
 #include <stdexcept>
+#include <vector>
 
 namespace {
 constexpr int W = 210 * 4, H = 297 * 4; // A4, four output samples per mm
@@ -55,10 +56,15 @@ Edge find_edge(const cv::Mat& strip) {
 
 struct Scanner {
     int width, height, quality, inset;
+    int pad_x, pad_y, out_w, out_h;
+    cv::Rect visible;
     float radial;
     Point centre;
     cv::Matx33f base, plane;
     cv::Mat source[3], page[3], xy[2], fractions[2];
+    cv::Mat blurred;
+    std::array<int, 511> detail{};
+    int sharpen;
     cv::Mat probes[4];
     Quad active = sheet, candidate = sheet;
     int countdown = 0;
@@ -87,6 +93,25 @@ struct Scanner {
         height = (int)cfg["source"][1];
         quality = (int)cfg["quality"];
         inset = (int)cfg["inset"];
+        const int expand = cfg["expand_percent"].empty() ? 0 : (int)cfg["expand_percent"];
+        if (expand < 0 || expand > 25)
+            throw std::runtime_error("Expected expand_percent in [0,25]");
+        // Keep the sensor calibration and tracking in sheet coordinates.
+        // Grow the output canvas symmetrically rather than shrinking the ink.
+        pad_x = (W * expand + 100) / 200;
+        pad_y = (H * expand + 100) / 200;
+        out_w = W + 2 * pad_x;
+        out_h = H + 2 * pad_y;
+        // Existing installations retain their calibration when upgrading.
+        sharpen = cfg["sharpen"].empty() ? 0 : (int)cfg["sharpen"];
+        if (sharpen < 0 || sharpen > 100)
+            throw std::runtime_error("Expected sharpen in [0,100]");
+        for (int d = -255; d <= 255; ++d) {
+            // Soft threshold suppresses paper grain. Bound the boost on ink
+            // edges to avoid bright outlines and filling small diacritics.
+            int boost = std::min(16, (std::max(0, std::abs(d) - 4) * sharpen + 50) / 100);
+            detail[d + 255] = d < 0 ? -boost : boost;
+        }
         track = (int)cfg["track"] == 1;
         float k = (float)cfg["radial"];
         if (width < 320 || width > 4096 || height < 240 || height > 2160 ||
@@ -169,6 +194,64 @@ struct Scanner {
     void update_plane() {
         cv::Matx33f correction = cv::getPerspectiveTransform(sheet.data(), active.data());
         plane = base * correction;
+        visible = {};
+        if (pad_x || pad_y) {
+            // Project the four tracked edge intersections first. Only include
+            // margins that the camera actually sees, independently per side.
+            auto inside = [&](int x, int y) {
+                Point p = sample(plane, x, y);
+                return p.x >= 1 && p.x <= width-2 && p.y >= 1 && p.y <= height-2;
+            };
+            auto fits = [&](int l, int t, int r, int b) {
+                for (int i = 0; i <= 64; ++i) {
+                    int x = l + (r-l)*i/64, y = t + (b-t)*i/64;
+                    if (!inside(x,t) || !inside(x,b) || !inside(l,y) || !inside(r,y))
+                        return false;
+                }
+                return true;
+            };
+            int l = 0, t = 0, r = W-1, b = H-1;
+            if (fits(l,t,r,b)) {
+                while (l > -pad_x && fits(l-1,t,r,b)) --l;
+                while (r < W-1+pad_x && fits(l,t,r+1,b)) ++r;
+                while (t > -pad_y && fits(l,t-1,r,b)) --t;
+                while (b < H-1+pad_y && fits(l,t,r,b+1)) ++b;
+                out_w = (r-l+1) & ~1;
+                out_h = (b-t+1) & ~1;
+                plane = plane * cv::Matx33f(1, 0, l, 0, 1, t, 0, 0, 1);
+            } else {
+                // A clipped page cannot be rectified without inventing pixels
+                // or cutting ink. Enclose its curved outline in the raw image.
+                std::vector<Point> outline;
+                for (int i = 0; i <= 64; ++i) {
+                    float x = (W-1)*i/64.f, y = (H-1)*i/64.f;
+                    outline.push_back(sample(plane, x, 0));
+                    outline.push_back(sample(plane, x, H-1));
+                    outline.push_back(sample(plane, 0, y));
+                    outline.push_back(sample(plane, W-1, y));
+                }
+                auto box = cv::boundingRect(outline);
+                int dx = cvRound(box.width * pad_x / float(W));
+                int dy = cvRound(box.height * pad_y / float(H));
+                visible = cv::Rect(box.x-dx, box.y-dy, box.width+2*dx, box.height+2*dy)
+                          & cv::Rect(0,0,width,height);
+                if (visible.empty()) throw std::runtime_error("Page outside camera");
+                // Don't lose the opposite edge when the estimated page moves
+                // beyond one side of the sensor.
+                if (visible.y == 0 || visible.br().y == height) {
+                    visible.y = 0;
+                    visible.height = height;
+                }
+                if (visible.x == 0 || visible.br().x == width) {
+                    visible.x = 0;
+                    visible.width = width;
+                }
+                float scale = std::min({1.f, (W+2.f*pad_x)/visible.width, (H+2.f*pad_y)/visible.height});
+                out_w = std::max(2, cvRound(visible.width * scale) & ~1);
+                out_h = std::max(2, cvRound(visible.height * scale) & ~1);
+            }
+            return;
+        }
         // Keep the entire output inside the sensor if the lens clips a
         // sliver of the lower margin. Never stretch one corner in isolation.
         float bottom = H - 1 - inset;
@@ -184,11 +267,14 @@ struct Scanner {
     // Chroma samples are centred on the corresponding group of luma pixels.
     void build_map(int index, int x_step, int y_step) {
         int step = index == 0 ? 1 : 2;
-        cv::Mat locations(H / step, W / step, CV_32FC2);
+        cv::Mat locations(out_h / step, out_w / step, CV_32FC2);
         for (int y = 0; y < locations.rows; ++y) {
             auto row = locations.ptr<Point>(y);
             for (int x = 0; x < locations.cols; ++x) {
-                Point p = sample(plane, (x + .5f) * step - .5f, (y + .5f) * step - .5f);
+                float u = (x + .5f)*step, v = (y + .5f)*step;
+                Point p = visible.empty() ? sample(plane, u-.5f, v-.5f)
+                    : Point(visible.x + u*visible.width/out_w - .5f,
+                            visible.y + v*visible.height/out_h - .5f);
                 row[x] = Point((p.x + .5f) / x_step - .5f, (p.y + .5f) / y_step - .5f);
             }
         }
@@ -201,7 +287,7 @@ struct Scanner {
         if (tjDecompressHeader3(decoder.get(), data, size, &w, &h, &subsampling, &space) < 0 ||
             w != width || h != height || space != TJCS_YCbCr ||
             (subsampling != TJSAMP_422 && subsampling != TJSAMP_420 && subsampling != TJSAMP_444) ||
-            length < tjBufSize(W, H, TJSAMP_420))
+            length < tjBufSize(W + 2*pad_x, H + 2*pad_y, TJSAMP_420))
             return false; // Never accept an offline placeholder or a different camera mode.
         // Work in planar JPEG colour space. The Pi never expands the whole
         // frame to RGB, and neither chroma plane needs a full-size remap.
@@ -222,10 +308,25 @@ struct Scanner {
         for (int i = 0; i < 3; ++i) {
             const int m = i == 0 ? 0 : 1;
             cv::remap(source[i], page[i], xy[m], fractions[m], cv::INTER_LINEAR,
-                      cv::BORDER_CONSTANT, cv::Scalar(m ? 128 : 255));
+                      cv::BORDER_REPLICATE);
+        }
+        // Restore contrast lost to perspective interpolation, in luma only,
+        // before the single JPEG encode shared by preview and snapshot.
+        if (sharpen) {
+            cv::GaussianBlur(page[0], blurred, {5, 5}, 0);
+            cv::parallel_for_(cv::Range(0, out_h), [&](const cv::Range& rows) {
+                for (int y = rows.start; y < rows.end; ++y) {
+                    auto row = page[0].ptr<unsigned char>(y);
+                    auto low = blurred.ptr<unsigned char>(y);
+                    for (int x = 0; x < out_w; ++x) {
+                        int value = row[x];
+                        row[x] = cv::saturate_cast<unsigned char>(value + detail[255 + value - low[x]]);
+                    }
+                }
+            });
         }
         const unsigned char* result[] = {page[0].data, page[1].data, page[2].data};
-        return tjCompressFromYUVPlanes(encoder.get(), result, W, nullptr, H, TJSAMP_420,
+        return tjCompressFromYUVPlanes(encoder.get(), result, out_w, nullptr, out_h, TJSAMP_420,
                                        &output, &length, quality, TJFLAG_NOREALLOC) == 0;
     }
 };

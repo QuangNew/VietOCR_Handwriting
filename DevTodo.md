@@ -133,7 +133,7 @@ các file được Git theo dõi.
 | Windows | Tauri 2/Rust 4.1.1, `apps/desktop/dist/vietocr-desktop.exe` |
 | Android | Flutter 4.1.1+22, `apps/android/dist/VietHandOCR-Android-v1.1.0-arm64.apk` |
 | Raspberry | Gateway và webcam đang chạy bằng systemd trên `rasp4gb` |
-| Webcam | MJPEG 1920 × 1080 @ 30. Với khay `desk`, Pi nắn trang A4 thành 840 × 1188 cho cả xem và chụp. |
+| Webcam | MJPEG 1920 × 1080 @ 30. Với khay `desk`, Pi dò góc giấy, nới khung 10% cho cả xem và chụp. |
 | Database | Supabase, migrations v2 đã áp dụng; không chạy lại/reset |
 | Model | ML_s44 trên compute; client không chứa model |
 | TFT/còi | GPIO **tắt** theo yêu cầu vì chưa nối dây |
@@ -1319,7 +1319,7 @@ cùng lúc service đang giữ webcam. Giữ cả 8080 và 18080 trên loopback.
 
 Trên `rasp4gb` đã bật sẵn. Đặt A4 dọc sát các chốt, để giấy phẳng, rút tay ra
 và chờ khoảng một giây. Chọn **Webcam Raspberry**. Khi xem và khi bấm chụp,
-app nhận trang 840 × 1188 đã bù độ cong ống kính và chỉnh phối cảnh. Các dải
+app nhận trang đã nới tối đa 5% mỗi cạnh. Khi giấy vượt khung, Pi giữ phần nhìn thấy từ ảnh gốc, không chèn viền trắng. Các dải
 đen hai bên trong cửa sổ ngang chỉ là nền hiển thị. Ảnh lưu không có dải đen.
 
 Vị trí khay là mốc cố định. Pi dò các cạnh gần mốc và giữ khung khi tay che

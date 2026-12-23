@@ -26,12 +26,12 @@ class TransportTests(unittest.TestCase):
 
 @unittest.skipUnless(Path(__file__).with_name("rectify.so").is_file(), "build the Pi filter first")
 class CameraTests(unittest.TestCase):
-    def fixture(self, points, track=0):
+    def fixture(self, points, track=0, **settings):
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         path = Path(folder.name) / "test.json"
         path.write_text(json.dumps(dict(source=[1280, 960], corners=points,
-                                       radial=0, inset=10, quality=92, track=track)))
+                                       radial=0, inset=10, quality=92, track=track, **settings)))
         scanner = Scanner(path)
         self.addCleanup(scanner.close)
         return scanner
@@ -62,11 +62,57 @@ class CameraTests(unittest.TestCase):
             self.assertTrue(any(p[channel] > max(p[(channel+1)%3], p[(channel+2)%3])+65 for p in pixels))
         self.assertLess(image.crop((760, 1108, 840, 1188)).convert("L").getextrema()[0], 50)
 
+    def test_wide_frame_keeps_margins_and_bottom_ink(self):
+        from PIL import Image, ImageDraw
+        corners = [[340, 60], [940, 60], [940, 900], [340, 900]]
+        with self.assertRaises(ValueError):
+            self.fixture(corners, expand_percent=26)
+        scanner = self.fixture(corners, expand_percent=10)
+        frame = Image.new("RGB", (1280, 960), "#aaaaaa")
+        pen = ImageDraw.Draw(frame)
+        for x, y in [(320,480), (960,480), (640,30), (640,930), (640,480)]:
+            pen.rectangle((x-6,y-6,x+6,y+6), fill="black")
+        buf = io.BytesIO()
+        frame.save(buf, "JPEG", quality=95)
+        image = Image.open(io.BytesIO(scanner.rectify(buf.getvalue()))).convert("L")
+        self.assertEqual(image.size, (924, 1306))
+        for point in [(14,653), (909,653), (462,17), (462,1288), (462,653)]:
+            self.assertLess(image.getpixel(point), 30)
+        self.assertLess(image.getextrema()[1], 225)
+        for top in (5, -20):
+            clipped = self.fixture([[340,top],[940,top],[940,950],[340,950]], expand_percent=10)
+            result = Image.open(io.BytesIO(clipped.rectify(buf.getvalue()))).convert("L")
+            self.assertLess(result.getextrema()[1], 225)
+            self.assertLess(result.crop((0,0,result.width,70)).getextrema()[0], 35)
+            self.assertLess(result.crop((0,result.height-70,result.width,result.height)).getextrema()[0], 35)
+
     def test_perspective_orientation_and_jpeg_modes(self):
         corners = [[364, 69], [911, 99], [952, 923], [296, 888]]
         scanner = self.fixture(corners)
         for mode in (0, 1, 2):
             self.check_page(self.render(scanner, corners, mode))
+
+    def test_sharpen_boosts_soft_ink_but_leaves_flat_paper_alone(self):
+        from PIL import Image, ImageDraw, ImageFilter, ImageStat
+        corners = [[340, 60], [940, 60], [940, 900], [340, 900]]
+        with self.assertRaises(ValueError):
+            self.fixture(corners, sharpen=101)
+        frame = Image.new("RGB", (1280, 960), "#cccccc")
+        pen = ImageDraw.Draw(frame)
+        for x in range(500, 780, 12):
+            pen.line((x, 300, x, 490), fill="#555555", width=2)
+        buf = io.BytesIO()
+        frame.filter(ImageFilter.GaussianBlur(0.8)).save(buf, "JPEG", quality=96)
+        def page(**settings):
+            data = self.fixture(corners, **settings).rectify(buf.getvalue())
+            return Image.open(io.BytesIO(data)).convert("L")
+        original, enhanced = page(), page(sharpen=65)
+        self.assertEqual(original.tobytes(), page(sharpen=0).tobytes())
+        blank = (80, 800, 720, 980)
+        self.assertEqual(original.crop(blank).tobytes(), enhanced.crop(blank).tobytes())
+        def contrast(image):
+            return ImageStat.Stat(image.crop((250, 400, 580, 540))).stddev[0]
+        self.assertGreater(contrast(enhanced), 1.04 * contrast(original))
 
     def test_shift_then_hand_over_sheet(self):
         ref = [[340, 60], [940, 60], [940, 900], [340, 900]]

@@ -274,7 +274,7 @@ def _crops(image: Image.Image, layout: str):
     config = native.APPLICATION_AUTO_SCANNER_CONFIG
     work = _working_image(image)
     t_pre = time.perf_counter()
-    document = native.preprocess_document(work, config, mode="auto")
+    document = native.preprocess_document(work, config, mode="auto", filter_tray=layout == "auto")
     preprocess_ms = (time.perf_counter() - t_pre) * 1000.0
     if not document["foreground"].any():
         raise ValueError("Không phát hiện nét chữ. Hãy chọn ảnh rõ hơn hoặc cắt vùng chữ.")
