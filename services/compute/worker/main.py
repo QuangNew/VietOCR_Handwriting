@@ -1,4 +1,4 @@
-"""One persistent, serial ML_s44 replica. Private NDJSON over inherited pipes.
+"""One persistent, serial ViHOCR_1 replica. Private NDJSON over inherited pipes.
 
 stdout is protocol only; model warnings/logs go to stderr. The C# coordinator is
 the only network-facing process. A native CUDA failure kills this child only.
@@ -207,7 +207,7 @@ def run(args):
                 return instance
             except Exception as err:
                 corrector_cache["failed"] = True
-                print(f"Bartpho_v2_fp16 unavailable ({type(err).__name__}: {err}); fallback to ML_s44 only", file=sys.stderr, flush=True)
+                print(f"Bartpho_v2_fp16 unavailable ({type(err).__name__}: {err}); fallback to ViHOCR_1 only", file=sys.stderr, flush=True)
                 return None
 
         send("ready", pid=os.getpid(), model=config["name"], device=args.device, pipeline="native-2026.11.19",

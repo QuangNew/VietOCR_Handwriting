@@ -1,5 +1,5 @@
 {
-  "name": "ML_s44",
+  "name": "ViHOCR_1",
   "weights_sha256": "644f2613046e4974c3aea5878e61d119b9100debe05cb55756b85b8241254cb2",
   "source_files": {
     "AI.py": "c5150f2470ec5e5ec8d53a3af33d9c2f8f82d3d17d7f78a0f7ce99218eaf9c0a",

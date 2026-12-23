@@ -1,6 +1,6 @@
 # Độ trễ, thiết bị và phân chia worker — 03/11/2026
 
-Đã đo qua API C# thật, Supabase thật và model ML_s44 trên máy RTX4050/16GB RAM. Đây là phép đo nhỏ bằng ảnh mẫu, không phải cam kết thời gian cho mọi ảnh.
+Đã đo qua API C# thật, Supabase thật và model ViHOCR_1 trên máy RTX4050/16GB RAM. Đây là phép đo nhỏ bằng ảnh mẫu, không phải cam kết thời gian cho mọi ảnh.
 
 | Phép đo | Trước | Sau |
 | --- | --- | --- |

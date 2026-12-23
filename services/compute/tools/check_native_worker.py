@@ -28,7 +28,7 @@ def check(device: str):
             source.crop((220, 224, 800, 312)).save(single)
             source.resize((3300, 1770), Image.Resampling.LANCZOS).save(large, quality=95)
         command = [sys.executable, "-X", "utf8", "-u", str(ROOT / "worker/main.py"),
-                   "--model", str(ROOT / "models/ML_s44"), "--spool", str(spool), "--device", device]
+                   "--model", str(ROOT / "models/ViHOCR_1"), "--spool", str(spool), "--device", device]
         process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                    encoding="utf-8", text=True)
         try:

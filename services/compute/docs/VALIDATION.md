@@ -2,7 +2,7 @@
 
 # Kiểm tra ngày 03/11/2026
 
-Máy Windows, RTX 4050 Laptop 6 GB, RAM 16 GB, Python 3.11 / PyTorch 2.14.1+cu126, .NET SDK 10.0.114, Node 22.21.1, XAMPP MariaDB 10.4.32. Model ML_s44 FP32 / ảnh cao 64 / V2c, SHA checkpoint `644f2613046e4974c3aea5878e61d119b9100debe05cb55756b85b8241254cb2`.
+Máy Windows, RTX 4050 Laptop 6 GB, RAM 16 GB, Python 3.11 / PyTorch 2.14.1+cu126, .NET SDK 10.0.114, Node 22.21.1, XAMPP MariaDB 10.4.32. Model ViHOCR_1 FP32 / ảnh cao 64 / V2c, SHA checkpoint `644f2613046e4974c3aea5878e61d119b9100debe05cb55756b85b8241254cb2`.
 
 | Kiểm tra | Kết quả |
 |---|---|

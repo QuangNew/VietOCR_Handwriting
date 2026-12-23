@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "name": "ML_s44",
+  "name": "ViHOCR_1",
   "precision": "FP32",
   "architecture": "vgg19_bn_transformer",
   "opset": 17,

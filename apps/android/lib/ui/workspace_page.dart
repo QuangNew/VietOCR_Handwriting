@@ -536,7 +536,7 @@ class _SendBar extends StatelessWidget {
                       selected: app.correctText,
                       onSelected: app.busy ? null : app.setCorrectText,
                       label: const Text('Nội suy BARTpho'),
-                      tooltip: 'Chạy thêm BARTpho v2 sau ML_s44 để sửa lỗi dấu/ngữ cảnh',
+                      tooltip: 'Chạy thêm BARTpho v2 sau ViHOCR_1 để sửa lỗi dấu/ngữ cảnh',
                     ),
                     FilledButton.icon(
                       onPressed: app.canSend && !app.importing

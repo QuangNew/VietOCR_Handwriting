@@ -8,7 +8,7 @@ lịch sử. Xem [báo cáo hiện tại](../../docs/INSTALLATION_REPORT.md) và
 
 ## Bổ sung tối ưu và worker CPU/iGPU
 
-Không cài package/runtime mới trong lượt này, không tải model/CUDA/SDK/browser. Dùng lại .NET10, Node/npm, Chromium, Python và `onnxruntime-directml1.24.4` đã có trong `VietHandOCR_API_Release/.venv`. Tạo `Server/models/ML_s44/onnx/{vietocr_encoder.onnx,vietocr_decoder.onnx}` bằng hard link từ bộ FP32 đã xác minh trong archive (113.295.181 +39.524.467byte); không nhân đôi dữ liệu trọng số trên ổ đĩa. Manifest giữ cùng SHA checkpoint mới.
+Không cài package/runtime mới trong lượt này, không tải model/CUDA/SDK/browser. Dùng lại .NET10, Node/npm, Chromium, Python và `onnxruntime-directml1.24.4` đã có trong `VietHandOCR_API_Release/.venv`. Tạo `Server/models/ViHOCR_1/onnx/{vietocr_encoder.onnx,vietocr_decoder.onnx}` bằng hard link từ bộ FP32 đã xác minh trong archive (113.295.181 +39.524.467byte); không nhân đôi dữ liệu trọng số trên ổ đĩa. Manifest giữ cùng SHA checkpoint mới.
 
 Build kiểm thử backend nằm tại `.toolchain/latency-final/bin/VietOcr.Server/release`; web tại `Server/web/.next-latency`; desktop launcher tại `VietHandOCR_API_Release/dist/VietOCR.exe`. API validation dùng riêng loopback5081, không thay listener5080/3000 người dùng đang mở. Web production assets được Playwright nạp trực tiếp và nối API thật; không coi đây là triển khai lên web đang chạy. `Run-Server.cmd` nay tự build web trước lúc khởi động. Không build Android trong lượt tối ưu này vì giao thức tương thích APK hiện tại. Số đo và giới hạn tại [PERFORMANCE.md](PERFORMANCE.md).
 
@@ -46,7 +46,7 @@ Thiết lập ngày 03/11/2026, host tự quản trên máy hiện tại.
 | XAMPP / MariaDB 10.4.32 | Có sẵn tại `C:\Users\QuangNew\Downloads\Setup\xampp`, MySQL TCP 3306. Không cài lại hoặc thay cấu hình XAMPP toàn cục. |
 | Database | Tạo `vietocr_server` trong XAMPP; bảng `admins`, `clients`, `jobs`. Tạo user `vietocr_app@127.0.0.1` chỉ cấp quyền trên DB này. Không sửa/xoá database khác. |
 | DB config và admin đầu tiên | `Server/server.local.json`, `Server/runtime/admin-first-login.txt`; bỏ qua Git, ACL tài khoản Windows hiện tại. Không đưa mật khẩu vào README/log/command line. |
-| Model / Python | Copy model cục bộ vào `Server/models/ML_s44`, kiểm SHA-256. Dùng `.venv` hiện có của desktop, PyTorch 2.14.1+cu126. Không tải lại model, CUDA hoặc torch. |
+| Model / Python | Copy model cục bộ vào `Server/models/ViHOCR_1`, kiểm SHA-256. Dùng `.venv` hiện có của desktop, PyTorch 2.14.1+cu126. Không tải lại model, CUDA hoặc torch. |
 | Backend / web output | `Server/backend/VietOcr.Server/bin/Release/net10.0/`, `Server/web/.next/`. |
 | Android / JDK / Flutter | Dùng toolchain đã có. Gradle chạy offline, một build worker, heap tối đa 1,5 GiB cho phiên build. Không tải Android SDK/NDK mới. Daemon mới do phiên build tạo đã tắt sau khi xong. |
 | Bản build client | `VietHandOCR_API_Release/dist/VietOCR.exe`, `Mobile/dist/VietOCR-arm64.apk` (2.1.0+16). APK trước được backup. |

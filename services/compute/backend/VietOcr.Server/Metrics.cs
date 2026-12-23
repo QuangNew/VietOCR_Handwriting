@@ -48,7 +48,7 @@ public sealed class Metrics(Coordinator coordinator, Hardware hardware, Store st
                 timestamp = now, uptimeSeconds = (now-coordinator.StartedAt).TotalSeconds,
                 status = !coordinator.Ready ? "unavailable" : views.Any(w => w.State is "idle" or "busy") ? "healthy" : "degraded",
                 database = store.Ready && store.Error == null ? "connected" : "unavailable",
-                coordinator.Error, model = "ML_s44 · FP32 · V2c 64px", device = options.Device,
+                coordinator.Error, model = "ViHOCR_1 · FP32 · V2c 64px", device = options.Device,
                 acceptingRequests=options.AcceptingRequests,dispatchPaused=options.DispatchPaused,
                 windowMinutes = 15, completed = totals.Completed, failed, cancelled = totals.Cancelled,
                 latencySamples=durations.Length,latencySampled=totals.Matched>jobs.Count,

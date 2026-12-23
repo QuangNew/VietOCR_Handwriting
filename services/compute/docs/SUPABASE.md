@@ -4,7 +4,7 @@ Project hiện tại: `https://rrdxhztiikizgogxtlhu.supabase.co`.
 
 Nhánh `refactor` triển khai Client → Pi → Server theo [kế hoạch đã duyệt](../../docs/REFACTOR_PLAN_2026-11-08.md). Các luồng app/API v1 bên dưới được giữ để đối chiếu trong chuyển đổi. Áp dụng các migration mới theo [runbook rollout](../../docs/REFACTOR_DB_ROLLOUT.md); build C# mới chỉ sẵn sàng nhận OCR sau khi database đã có policy 500/30. Không reset database/usage.
 
-Database chính là **Supabase PostgreSQL**. Model ML_s44 vẫn chạy trên máy host bằng Python/PyTorch; Supabase không chạy model. Desktop và Android chỉ gọi API C#. Không có lựa chọn model offline hoặc fallback cục bộ.
+Database chính là **Supabase PostgreSQL**. Model ViHOCR_1 vẫn chạy trên máy host bằng Python/PyTorch; Supabase không chạy model. Desktop và Android chỉ gọi API C#. Không có lựa chọn model offline hoặc fallback cục bộ.
 
 ## Google OAuth
 

@@ -26,7 +26,7 @@ export function translateReason(reason) {
 }
 
 /**
- * Word-level LCS diff between raw ML_s44 line and BARTpho-corrected line.
+ * Word-level LCS diff between raw ViHOCR_1 line and BARTpho-corrected line.
  * Returns array of segments: { type: 'eq' | 'del' | 'ins', text: string }.
  */
 export function diffWords(raw, fixed) {

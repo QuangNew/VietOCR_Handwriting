@@ -1,7 +1,7 @@
 {
  "format": "viethandocr-lite-v1",
- "name": "ML_s44",
- "weights_file": "ml_s44_fp16.pth",
+ "name": "ViHOCR_1",
+ "weights_file": "vihocr_1_fp16.pth",
  "weights_sha256": "644f2613046e4974c3aea5878e61d119b9100debe05cb55756b85b8241254cb2",
  "vocab": "aAàÀảẢãÃáÁạẠăĂằẰẳẲẵẴắẮặẶâÂầẦẩẨẫẪấẤậẬbBcCdDđĐeEèÈẻẺẽẼéÉẹẸêÊềỀểỂễỄếẾệỆfFgGhHiIìÌỉỈĩĨíÍịỊjJkKlLmMnNoOòÒỏỎõÕóÓọỌôÔồỒổỔỗỖốỐộỘơƠờỜởỞỡỠớỚợỢpPqQrRsStTuUùÙủỦũŨúÚụỤưƯừỪửỬữỮứỨựỰvVwWxXyYỳỲỷỶỹỸýÝỵỴzZ0123456789!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~ ",
  "image_height": 64,
@@ -65,7 +65,7 @@
   "trans_dropout": 0.1
  },
  "source": {
-  "run_id": "p3_7_ml_s44_v1_20261101",
+  "run_id": "p3_7_vihocr_1_v1_20261101",
   "checkpoint_sha256": "02a0aa07ac09d935b94d25395b2be2b103e38d43bb2dfdaeca7cfdd9ca7b0d29",
   "seed": 44,
   "steps": 8000,

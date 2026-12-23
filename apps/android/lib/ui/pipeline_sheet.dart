@@ -279,7 +279,7 @@ class _PipelineDemoPageState extends State<PipelineDemoPage> {
       ('① Giấy', pipe['paperDetected'] == true ? 'Scanner' : 'Legacy'),
       ('② Mực', _fmtMs(t['preprocessMs'])),
       ('③ Dòng', '${lines.length} dòng'),
-      ('④ ML_s44', _fmtMs(t['recognitionMs'])),
+      ('④ ViHOCR_1', _fmtMs(t['recognitionMs'])),
       ('⑤ BARTpho', pipe['corrected'] == true ? _fmtMs(t['correctionMs']) : 'Tắt'),
     ];
 
@@ -554,7 +554,7 @@ class _PipelineDemoPageState extends State<PipelineDemoPage> {
               ],
             ] else if (idx == 3) ...[
               Text(
-                'KHÂU 4 · Chuẩn hóa V2c (64px) & ${pipe['model'] ?? 'ML_s44'}',
+                'KHÂU 4 · Chuẩn hóa V2c (64px) & ${pipe['model'] ?? 'ViHOCR_1'}',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),

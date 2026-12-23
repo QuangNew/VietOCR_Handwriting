@@ -47,7 +47,7 @@ public sealed class ModelWorker(ServerOptions options, ILogger logger,string? de
             StandardErrorEncoding=new System.Text.UTF8Encoding(false),
             WorkingDirectory = options.Root } };
         foreach (var arg in new[] { "-X", "utf8", "-u", Path.Combine(options.Root, "worker/main.py"),
-            "--model", Path.Combine(options.Root, "models/ML_s44"),
+            "--model", Path.Combine(options.Root, "models/ViHOCR_1"),
             "--corrector-model", Path.Combine(options.Root, "models/Bartpho_v2_fp16"),
             "--device", Device,
             "--spool", Path.Combine(options.Runtime, "images"), "--max-pixels", options.MaxPixels.ToString(),

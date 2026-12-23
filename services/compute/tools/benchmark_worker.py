@@ -23,7 +23,7 @@ def benchmark(args):
     try:
         for _ in range(args.workers):
             p = subprocess.Popen([sys.executable, "-X", "utf8", "-u", str(ROOT / "worker/main.py"),
-                "--model", str(ROOT / "models/ML_s44"), "--device", args.device, "--spool", str(spool)],
+                "--model", str(ROOT / "models/ViHOCR_1"), "--device", args.device, "--spool", str(spool)],
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                 text=True, encoding="utf-8", cwd=ROOT)
             processes.append(p)

@@ -17,7 +17,7 @@ See [SUPABASE.md](SUPABASE.md), [API.md](API.md), [configuration.md](configurati
 
 # VietOCR Server: implementation contract
 
-This is a self-hosted, single-machine service. ASP.NET Core 10 owns the public API, admin cookie authentication, API-key verification, MySQL persistence, admission control and scheduling. Next.js owns the admin interface. Isolated, persistent Python processes own ML_s44 inference. No model downloads or external AI services are involved.
+This is a self-hosted, single-machine service. ASP.NET Core 10 owns the public API, admin cookie authentication, API-key verification, MySQL persistence, admission control and scheduling. Next.js owns the admin interface. Isolated, persistent Python processes own ViHOCR_1 inference. No model downloads or external AI services are involved.
 
 ## Request lifecycle
 

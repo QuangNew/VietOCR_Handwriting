@@ -192,7 +192,7 @@ adminRoutes.MapDelete("/jobs/{id}",async (string id,Store store,Coordinator c)=>
 var api=app.MapGroup("/api/v1");
 api.MapGet("/me",async(HttpContext ctx,Store store)=>Results.Ok(await store.Usage(((ApiClient)ctx.Items["client"]!).Id))).RequireRateLimiting("poll");
 api.MapGet("/jobs",async(HttpContext ctx,Store store)=>Results.Ok((await store.Jobs(100,client:((ApiClient)ctx.Items["client"]!).Id)).Select(PublicJob))).RequireRateLimiting("poll");
-api.MapGet("/status",(Coordinator c)=>Results.Ok(new{status=c.Ready?"available":"unavailable",readyWorkers=c.Workers.Count(w=>w.State is "idle" or "busy"),queued=c.Queued,model="ML_s44"})).RequireRateLimiting("poll");
+api.MapGet("/status",(Coordinator c)=>Results.Ok(new{status=c.Ready?"available":"unavailable",readyWorkers=c.Workers.Count(w=>w.State is "idle" or "busy"),queued=c.Queued,model="ViHOCR_1"})).RequireRateLimiting("poll");
 api.MapPost("/jobs",async (HttpContext ctx,Store store,Coordinator c)=> {
     if(!c.Ready) return Results.Json(new { error="server_not_ready" },statusCode:503);
     if(!c.Uploads.Wait(0)){ctx.Response.Headers.RetryAfter="3";return Results.Json(new{error="uploads_busy"},statusCode:429);}

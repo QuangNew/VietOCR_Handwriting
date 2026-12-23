@@ -5,7 +5,7 @@
 - [Playwright](https://github.com/microsoft/playwright/blob/main/LICENSE): Apache-2.0, development tests. Existing cached Chromium used; no browser downloaded.
 - [MySqlConnector](https://github.com/mysql-net/MySqlConnector/blob/master/LICENSE): MIT. Pinned 2.6.2; the 2.5.0 TLS advisory was resolved before shipping this server.
 - [Agentation](https://github.com/benjitaylor/agentation/blob/main/LICENSE): **PolyForm Shield 1.0.0**, not MIT. Explicitly requested dev annotation tool, loaded only with NODE_ENV=development, no cloud endpoint configured. The package license remains included under node_modules.
-- The recognizer follows VietOCR (Apache-2.0). Its original license is retained in `worker/core/LICENSE_VietOCR.txt`; current AI-team source/config provenance is in `models/ML_s44/provenance.json`. Existing model ownership/license remains with the project and its contributors.
+- The recognizer follows VietOCR (Apache-2.0). Its original license is retained in `worker/core/LICENSE_VietOCR.txt`; current AI-team source/config provenance is in `models/ViHOCR_1/provenance.json`. Existing model ownership/license remains with the project and its contributors.
 
 The dashboard layout/CSS/icons are implemented directly in this repository, with no copied commercial template. The old request for MIT styles is respected for the UI framework choice; Agentation is the explicitly named development tool exception, and is documented as such rather than relabelled MIT.
 

@@ -1,7 +1,7 @@
 """Hau xu ly sua loi van ban OCR tieng Viet bang BARTpho FP16 + Edit Guard v3 + Ngu canh nhieu dong.
 
 Chi duoc nap (lazy-load) khi nguoi dung tich chon tuy chon sua loi AI (`correct=True`).
-Neu `correct=False`, worker chi chay ML_s44 va khong ton them RAM/VRAM.
+Neu `correct=False`, worker chi chay ViHOCR_1 va khong ton them RAM/VRAM.
 """
 from __future__ import annotations
 

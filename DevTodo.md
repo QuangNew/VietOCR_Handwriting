@@ -135,7 +135,7 @@ các file được Git theo dõi.
 | Raspberry | Gateway và webcam đang chạy bằng systemd trên `rasp4gb` |
 | Webcam | MJPEG 1920 × 1080 @ 30. Với khay `desk`, Pi dò góc giấy, nới khung 10% cho cả xem và chụp. |
 | Database | Supabase, migrations v2 đã áp dụng; không chạy lại/reset |
-| Model | ML_s44 trên compute; client không chứa model |
+| Model | ViHOCR_1 trên compute; client không chứa model |
 | TFT/còi | GPIO **tắt** theo yêu cầu vì chưa nối dây |
 | Cloudflare | DNS/Authorize đã có; hai connector Pi/Windows đã được kiểm chạy |
 | Internet | Kiểm HTTPS/routing và chặn truy cập không có quyền đã qua; Google→OCR qua Internet còn chờ |
@@ -275,7 +275,7 @@ Nếu một service không `active`, xem log đúng service ở mục 13 trướ
 | Python server | `services/compute/.venv/Scripts/python.exe` |
 | Interpreter riêng | `services/compute/.python/` |
 | PyTorch/CUDA | Trong `services/compute/.venv`, đã chuyển vị trí, không cài lại |
-| Model compute | `services/compute/models/ML_s44/` |
+| Model compute | `services/compute/models/ViHOCR_1/` |
 | Tiền xử lý Native của nhóm AI | `services/compute/worker/native/` |
 | .NET | SDK/runtime 10 có sẵn |
 | Flutter | `C:/Services/Flutter/flutter` |
@@ -299,7 +299,7 @@ pwsh -File tools/Check-ModelRelease.ps1
 ```
 
 Helper kiểm SHA-256 của checkpoint đang dùng. Worker lấy cấu hình và trọng số
-từ `services/compute/models/ML_s44/`. Xem [hướng dẫn kiểm tiền xử lý Native](services/compute/worker/native/README.md)
+từ `services/compute/models/ViHOCR_1/`. Xem [hướng dẫn kiểm tiền xử lý Native](services/compute/worker/native/README.md)
 để chạy thử trang mẫu với worker CPU hoặc CUDA.
 
 ### 3.3 Chỉ khi triển khai từ một máy mới
@@ -314,8 +314,8 @@ py -3.11 -m venv services/compute/.venv
 ```
 
 Cài .NET10, Node phù hợp `services/compute/web/package.json`, Supabase CLI và Python3.11
-nếu máy chưa có. Chép `ml_s44_fp16.pth` của nhóm AI vào
-`services/compute/models/ML_s44/`. Dùng `model_config.json` trong cùng thư mục
+nếu máy chưa có. Chép `vihocr_1_fp16.pth` của nhóm AI vào
+`services/compute/models/ViHOCR_1/`. Dùng `model_config.json` trong cùng thư mục
 để kiểm tên và SHA-256 của checkpoint.
 
 Với wheelhouse đã chuẩn bị đúng Windows/Python/CUDA, cài offline:

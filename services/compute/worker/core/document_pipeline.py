@@ -1,4 +1,4 @@
-"""Adapt the Native–ML_s44 handoff to the persistent CPU/CUDA/DirectML worker."""
+"""Adapt the Native–ViHOCR_1 handoff to the persistent CPU/CUDA/DirectML worker."""
 import base64
 from collections.abc import Iterator
 import io

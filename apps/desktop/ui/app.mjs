@@ -2798,7 +2798,7 @@ function renderPipelineMiniBar() {
     { step: 0, label: '① Vùng giấy', meta: pipe ? (pipe.route === 'scanner' ? 'Scanner' : 'Legacy') : (cur.state === 'succeeded' ? 'Sẵn sàng' : 'Chờ gửi') },
     { step: 1, label: '② Tách mực', meta: t ? formatMs(t.preprocessMs) : 'Sauvola' },
     { step: 2, label: '③ Tách dòng', meta: lineCount != null ? `${lineCount} dòng · ${t ? formatMs(t.segmentMs) : ''}`.replace(/ · $/, '') : 'Native' },
-    { step: 3, label: '④ V2c + ML_s44', meta: t ? formatMs(t.recognitionMs) : '64px' },
+    { step: 3, label: '④ V2c + ViHOCR_1', meta: t ? formatMs(t.recognitionMs) : '64px' },
     { step: 4, label: '⑤ BARTpho', meta: pipe ? (pipe.corrected ? `${formatMs(t.correctionMs)}` : 'Tắt') : ($('correct')?.checked ? 'Bật' : 'Tắt') },
   ];
   chips.forEach((c, idx) => {
@@ -3019,10 +3019,10 @@ function buildStageCard(stepIdx, pipe, origUrl) {
     new ResizeObserver(syncSegSvg).observe(stageWrap);
   } else if (stepIdx === 3) {
     tag.textContent = 'KHÂU 4 / 5';
-    h3.append(tag, document.createTextNode(`Chuẩn hóa V2c (64px) & Nhận dạng ${pipe.model || 'ML_s44'} (${pipe.device || 'GPU/CPU'})`));
+    h3.append(tag, document.createTextNode(`Chuẩn hóa V2c (64px) & Nhận dạng ${pipe.model || 'ViHOCR_1'} (${pipe.device || 'GPU/CPU'})`));
     const dur = document.createElement('span');
     dur.className = 'muted';
-    dur.textContent = `Tổng suy luận ML_s44: ${formatMs(t.recognitionMs)}`;
+    dur.textContent = `Tổng suy luận ViHOCR_1: ${formatMs(t.recognitionMs)}`;
     head.append(h3, dur);
     card.append(head);
 
@@ -3070,7 +3070,7 @@ function buildStageCard(stepIdx, pipe, origUrl) {
     const kpis = document.createElement('div');
     kpis.className = 'pipe-kpi-row';
     const items = [
-      ['Trạng thái BARTpho', pipe.corrected ? 'Đã áp dụng (FP16 + Edit Guard v3)' : 'Tắt (chỉ dùng ML_s44)'],
+      ['Trạng thái BARTpho', pipe.corrected ? 'Đã áp dụng (FP16 + Edit Guard v3)' : 'Tắt (chỉ dùng ViHOCR_1)'],
       ['Số dòng được sửa', `${changedCount} / ${lines.length} dòng`],
       ['Cụm ngữ cảnh nối tiếp', pipe.corrected ? `${chunkCount} cụm` : '—'],
       ['Thời gian hậu xử lý', pipe.corrected ? formatMs(t.correctionMs) : '0 ms'],
@@ -3089,7 +3089,7 @@ function buildStageCard(stepIdx, pipe, origUrl) {
       note.className = 'muted';
       note.style.margin = '4px 0';
       note.textContent =
-        'Lượt gửi này đang tắt "Nội suy sửa lỗi (BARTpho)" nên giữ nguyên 100% đầu ra ML_s44 (0 MiB VRAM cộng thêm). Hãy tích chọn "Nội suy sửa lỗi (BARTpho)" và gửi lại ảnh để xem so sánh từng từ trước & sau hậu xử lý.';
+        'Lượt gửi này đang tắt "Nội suy sửa lỗi (BARTpho)" nên giữ nguyên 100% đầu ra ViHOCR_1 (0 MiB VRAM cộng thêm). Hãy tích chọn "Nội suy sửa lỗi (BARTpho)" và gửi lại ảnh để xem so sánh từng từ trước & sau hậu xử lý.';
       card.append(note);
     }
 
@@ -3177,7 +3177,7 @@ function renderPipelineDialogContent() {
     { num: 'KHÂU 1', title: 'Định vị giấy', meta: pipe.paperDetected ? 'Scanner' : 'Legacy' },
     { num: 'KHÂU 2', title: 'Khử nền & Mực', meta: formatMs(t.preprocessMs) },
     { num: 'KHÂU 3', title: 'Tách dòng Native', meta: `${pipe.lines?.length ?? 0} dòng · ${formatMs(t.segmentMs)}` },
-    { num: 'KHÂU 4', title: 'V2c + ML_s44', meta: formatMs(t.recognitionMs) },
+    { num: 'KHÂU 4', title: 'V2c + ViHOCR_1', meta: formatMs(t.recognitionMs) },
     { num: 'KHÂU 5', title: 'BARTpho + Guard', meta: pipe.corrected ? formatMs(t.correctionMs) : 'Tắt' },
   ];
   stepDefs.forEach((s, idx) => {
@@ -3202,7 +3202,7 @@ function renderPipelineDialogContent() {
   const timingSegs = [
     { cls: 'pipe-t-pre', color: '#72cfff', label: `Tiền xử lý & tách mực: ${formatMs(t.preprocessMs)} (${shares.preprocessPct}%)`, pct: shares.preprocessPct },
     { cls: 'pipe-t-segm', color: '#f7c873', label: `Phân đoạn dòng: ${formatMs(t.segmentMs)} (${shares.segmentPct}%)`, pct: shares.segmentPct },
-    { cls: 'pipe-t-rec', color: '#a6e38a', label: `ML_s44: ${formatMs(t.recognitionMs)} (${shares.recognitionPct}%)`, pct: shares.recognitionPct },
+    { cls: 'pipe-t-rec', color: '#a6e38a', label: `ViHOCR_1: ${formatMs(t.recognitionMs)} (${shares.recognitionPct}%)`, pct: shares.recognitionPct },
     { cls: 'pipe-t-cor', color: '#c8a2ff', label: `BARTpho: ${pipe.corrected ? `${formatMs(t.correctionMs)} (${shares.correctionPct}%)` : 'Tắt'}`, pct: shares.correctionPct },
   ];
   for (const seg of timingSegs) {

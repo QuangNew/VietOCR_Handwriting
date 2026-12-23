@@ -5,7 +5,7 @@ rows=[]
 try:
     import onnxruntime as ort
     from core.windows_gpu import directml_adapters
-    model=Path(__file__).resolve().parents[1]/'models/ML_s44'
+    model=Path(__file__).resolve().parents[1]/'models/ViHOCR_1'
     matching=False
     try:
         manifest=json.loads((model/'onnx/manifest.json').read_text())

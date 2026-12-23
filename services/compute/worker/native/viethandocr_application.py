@@ -1,4 +1,4 @@
-"""Nhận dạng ảnh dòng và ảnh đoạn chữ viết tay tiếng Việt bằng Native–ML_s44.
+"""Nhận dạng ảnh dòng và ảnh đoạn chữ viết tay tiếng Việt bằng Native–ViHOCR_1.
 
 VietOCR dùng giấy phép Apache-2.0, revision fe8c3a7fc714aec57ab81cec844eb3adf0c1636c.
 Native lấy từ mã đã thực thi trong Notebook54 của dự án VietHandOCR.
@@ -11,7 +11,7 @@ Ví dụ gọi từ một dự án Python
     for line in result["lines"]:
         print(line["line_id"], line["text"], line["source_polygon"])
 
-Hai tệp model_config.json và ml_s44_fp16.pth đặt trong model/ cạnh file này.
+Hai tệp model_config.json và vihocr_1_fp16.pth đặt trong model/ cạnh file này.
 Kết quả chứa đường dẫn tương đối từ output_dir. Dùng source.png làm ảnh nền
 khi vẽ source_polygon. output_root=None trả dữ liệu trong bộ nhớ.
 CLI nhận một ảnh hoặc thư mục ảnh và lưu cùng định dạng kết quả.
@@ -50,7 +50,7 @@ from torch import nn
 
 # Chạy ứng dụng và lưu kết quả
 def main():
-    parser = argparse.ArgumentParser(description="Nhận dạng chữ viết tay tiếng Việt bằng ML_s44.")
+    parser = argparse.ArgumentParser(description="Nhận dạng chữ viết tay tiếng Việt bằng ViHOCR_1.")
     parser.add_argument("inputs", nargs="*", help="Ảnh hoặc thư mục ảnh. Mặc định đọc input.")
     parser.add_argument(
         "--output", type=Path, default=Path("viethandocr_output"), help="Thư mục kết quả."
@@ -66,7 +66,7 @@ def main():
         "--figures",
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="Lưu ảnh các bước xử lý và ảnh mô hình ML_s44.",
+        help="Lưu ảnh các bước xử lý và ảnh mô hình ViHOCR_1.",
     )
     args = parser.parse_intermixed_args()
 
@@ -292,7 +292,7 @@ def transcribe_image(
         crops = line_crops if scanner_route or native is None else native["crops"]
         if crops and not preprocess_only:
             if ocr is None:
-                raise ValueError("Cần nạp ML_s44 trước khi nhận dạng.")
+                raise ValueError("Cần nạp ViHOCR_1 trước khi nhận dạng.")
             lines, preview = recognize_lines(
                 crops,
                 ocr,
@@ -386,7 +386,7 @@ def export_result(result, directory=None, *, figures=False):
     )
     if not result["preprocess_only"]:
         info["recognition"] = {
-            "model": "ML_s44",
+            "model": "ViHOCR_1",
             "input": "V2c/H64",
             "precision": "float32",
             "decoder": "greedy",
@@ -676,7 +676,7 @@ def save_model_picture(result, target):
     name = result["source"].get("name", "Ảnh đầu vào")
     figure_heading(
         figure,
-        "Bên trong ML_s44",
+        "Bên trong ViHOCR_1",
         f"{name}  ·  Dòng {line['line_id']}  ·  Đặc trưng từ lượt nhận dạng",
     )
     grid = figure.add_gridspec(
@@ -4193,8 +4193,8 @@ def preprocess_document(image, config=DocumentScannerConfig(), *, mode="auto", f
     }
 
 
-# Đo chi phí và nạp ML_s44
-MODEL_FILES = ("model_config.json", "ml_s44_fp16.pth")
+# Đo chi phí và nạp ViHOCR_1
+MODEL_FILES = ("model_config.json", "vihocr_1_fp16.pth")
 VGG19_LAYERS = (
     64,
     64,
@@ -4251,14 +4251,14 @@ def resolve_model_files(progress=None):
         missing = [filename for filename, path in files.items() if not path.is_file()]
         if missing:
             raise FileNotFoundError(
-                f"Thiếu tài nguyên trong {folder}: {', '.join(missing)}. Đặt hai tệp ML_s44 trong cùng thư mục."
+                f"Thiếu tài nguyên trong {folder}: {', '.join(missing)}. Đặt hai tệp ViHOCR_1 trong cùng thư mục."
             )
         if progress:
             for path in files.values():
                 progress(f"Tài nguyên mô hình: {path}")
         return files
     raise FileNotFoundError(
-        "Chưa có ML_s44. Gắn Kaggle Dataset chứa model_config.json và ml_s44_fp16.pth cùng thư mục; trên máy tính, đặt hai tệp ngang hàng với file Python hoặc trong thư mục model cạnh file Python, hoặc chỉ định VIETHANDOCR_MODEL_DIR. Chương trình không tự tải mô hình từ Internet."
+        "Chưa có ViHOCR_1. Gắn Kaggle Dataset chứa model_config.json và vihocr_1_fp16.pth cùng thư mục; trên máy tính, đặt hai tệp ngang hàng với file Python hoặc trong thư mục model cạnh file Python, hoặc chỉ định VIETHANDOCR_MODEL_DIR. Chương trình không tự tải mô hình từ Internet."
     )
 
 
@@ -4337,7 +4337,7 @@ class LineRecognizer:
             self.model = _VietOCR(
                 len(self.settings["vocab"]) + 4, self.settings["cnn"], self.settings["transformer"]
             ).float()
-        state = torch.load(files["ml_s44_fp16.pth"], map_location="cpu", weights_only=True)
+        state = torch.load(files["vihocr_1_fp16.pth"], map_location="cpu", weights_only=True)
         state = {
             key: value.float() if value.is_floating_point() else value
             for key, value in state.items()
@@ -4377,7 +4377,7 @@ class LineRecognizer:
             prefix = torch.tensor(tokens, dtype=torch.long, device=self.device).unsqueeze(1)
             logits = self.model.transformer.forward_decoder(prefix, memory)[0, -1]
             if not bool(torch.isfinite(logits).all()):
-                raise RuntimeError("ML_s44 tạo logits không hữu hạn.")
+                raise RuntimeError("ViHOCR_1 tạo logits không hữu hạn.")
             token = int(logits.argmax())
             tokens.append(token)
             if token == EOS:

@@ -168,7 +168,7 @@ jobs:
           cat <<EOF > ../release-notes.md
           ## VietHandOCR ${TAG}
 
-          Bản phát hành chính thức ứng dụng **Windows Desktop**, **Android** và **Raspberry Pi Gateway (ARM64)** cho hệ thống nhận dạng chữ viết tay tiếng Việt **VietHandOCR** (\`Native + ML_s44 + Bartpho_v2_fp16\`).
+          Bản phát hành chính thức ứng dụng **Windows Desktop**, **Android** và **Raspberry Pi Gateway (ARM64)** cho hệ thống nhận dạng chữ viết tay tiếng Việt **VietHandOCR** (\`Native + ViHOCR_1 + Bartpho_v2_fp16\`).
 
           ### Tệp cài đặt
           - **Windows Desktop (x64):** \`${DESKTOP_FILE}\` — tải về và chạy trực tiếp (Windows 10/11 với WebView2 Runtime).

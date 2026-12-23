@@ -1,6 +1,6 @@
 # Kiểm chứng server-only / Supabase — 03/11/2026
 
-Kiểm tra trên Windows, RTX4050 Laptop6GB, RAM16GB. Model ML_s44 giữ checkpoint SHA-256 `644f2613046e4974c3aea5878e61d119b9100debe05cb55756b85b8241254cb2`, runtime FP32/V2c64px. Không tải model/CUDA/SDK/browser mới.
+Kiểm tra trên Windows, RTX4050 Laptop6GB, RAM16GB. Model ViHOCR_1 giữ checkpoint SHA-256 `644f2613046e4974c3aea5878e61d119b9100debe05cb55756b85b8241254cb2`, runtime FP32/V2c64px. Không tải model/CUDA/SDK/browser mới.
 
 | Phần | Kết quả thực |
 | --- | --- |

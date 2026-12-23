@@ -1,8 +1,8 @@
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
-$folder = Join-Path $repo 'services/compute/models/ML_s44'
+$folder = Join-Path $repo 'services/compute/models/ViHOCR_1'
 $config = Get-Content -LiteralPath (Join-Path $folder 'model_config.json') -Raw | ConvertFrom-Json
-if ($config.name -ne 'ML_s44' -or [IO.Path]::GetFileName($config.weights_file) -ne $config.weights_file) {
+if ($config.name -ne 'ViHOCR_1' -or [IO.Path]::GetFileName($config.weights_file) -ne $config.weights_file) {
     throw 'Invalid checkpoint configuration.'
 }
 $weights = Join-Path $folder $config.weights_file

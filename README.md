@@ -6,12 +6,12 @@
 
 <p align="center">
   <strong>Hệ thống nhận dạng chữ viết tay tiếng Việt đầu cuối (PBL4)</strong><br>
-  Native Preprocessing · <code>ML_s44</code> · <code>Bartpho_v2_fp16 + Edit Guard v3</code> · Raspberry Pi Gateway · Windows Desktop &amp; Android
+  Native Preprocessing · <code>ViHOCR_1</code> · <code>Bartpho_v2_fp16 + Edit Guard v3</code> · Raspberry Pi Gateway · Windows Desktop &amp; Android
 </p>
 
 ---
 
-**VietHandOCR** là hệ thống nhận dạng chữ viết tay tiếng Việt đầu cuối (PBL4), kết hợp **tiền xử lý & phân đoạn dòng Native**, mô hình nhận dạng **`ML_s44`** và tầng **hậu xử lý nội suy sửa lỗi tùy chọn (`Bartpho_v2_fp16 + Edit Guard v3 + Smart Continuation Context`)**.
+**VietHandOCR** là hệ thống nhận dạng chữ viết tay tiếng Việt đầu cuối (PBL4), kết hợp **tiền xử lý & phân đoạn dòng Native**, mô hình nhận dạng **`ViHOCR_1`** và tầng **hậu xử lý nội suy sửa lỗi tùy chọn (`Bartpho_v2_fp16 + Edit Guard v3 + Smart Continuation Context`)**.
 
 Ứng dụng **Android** và **Windows Desktop** thu nhận ảnh (chụp từ webcam cắm trên Raspberry Pi hoặc tải từ thiết bị), gửi an toàn qua **Raspberry Pi Gateway** tới **Compute Server** chạy GPU/CPU. **Supabase** quản lý xác thực Google OAuth, hạn mức sử dụng và lịch sử tài liệu.
 
@@ -42,7 +42,7 @@ flowchart LR
     subgraph Compute["Máy chủ Compute (Windows)"]
         API["VietOcr.Server (ASP.NET Core 10)"]
         WEB["Web Admin Console (Next.js)"]
-        WK["Python Worker: Native -> ML_s44 -> (tùy chọn) Bartpho_v2_fp16"]
+        WK["Python Worker: Native -> ViHOCR_1 -> (tùy chọn) Bartpho_v2_fp16"]
         API --> WK
         WEB --> API
     end
@@ -59,9 +59,9 @@ flowchart LR
 ### Luồng xử lý AI trong Python Worker
 
 1. **Tiền xử lý & phân đoạn dòng (`Native — auto_without_rectification`):** Phân biệt trang nền sạch/phức tạp, tìm mực, tách dòng chữ viết tay và chuẩn hóa lề `V2c` (cao 64 px). Hỗ trợ hai chế độ: **`auto`** (cả trang) và **`line`** (ảnh một dòng).
-2. **Nhận dạng chữ viết tay (`ML_s44`):** Trọng số `ml_s44_fp16.pth` (~72.9 MiB, phát triển dựa trên kiến trúc gốc *VietOCR — Apache-2.0*), chạy trên CUDA, DirectML hoặc CPU.
+2. **Nhận dạng chữ viết tay (`ViHOCR_1`):** Trọng số `vihocr_1_fp16.pth` (~72.9 MiB, phát triển dựa trên kiến trúc gốc *VietOCR — Apache-2.0*), chạy trên CUDA, DirectML hoặc CPU.
 3. **Hậu xử lý nội suy sửa lỗi tùy chọn (`Bartpho_v2_fp16 + Edit Guard v3 + Smart Continuation Context`):**
-   - **Mặc định TẮT (`correct=false`):** Worker chỉ chạy `ML_s44`, không nạp model BARTpho (`0 MiB` VRAM cộng thêm).
+   - **Mặc định TẮT (`correct=false`):** Worker chỉ chạy `ViHOCR_1`, không nạp model BARTpho (`0 MiB` VRAM cộng thêm).
    - **Khi người dùng tích chọn *"Nội suy sửa lỗi (BARTpho)"* trước lúc gửi (`correct=true`):** Worker lazy-load `Bartpho_v2_fp16` (`760.3 MB`, nén FP16 giảm 49.8% dung lượng từ FP32), gộp thông minh các dòng nối tiếp (tối đa 3 dòng / 45 từ, không gộp câu độc lập kết thúc bằng `. ! ?`), rồi lọc qua **Edit Guard v3** (bảo vệ tuyệt đối chữ số/ngày giờ/giá tiền, dấu câu, từ phiên âm có gạch nối như `Xan - chô`, `Ha - men`, `các - bơn`, khử lỗi chữ hoa giữa từ và chống bịa chữ ở dòng mờ nặng).
 
 ---
@@ -70,7 +70,7 @@ flowchart LR
 
 Toàn bộ thí nghiệm hậu xử lý đều được lọc **0.00% rò rỉ 4-gram** với `val`/`test` (loại 9,082 chuỗi 4-gram khỏi dữ liệu huấn luyện) và đo trên **RTX 4050 Laptop GPU (6 GB VRAM)**:
 
-| Tập dữ liệu & Quy mô | `ML_s44` gốc (Không nội suy) | `+ Bartpho_v2_fp16 + Edit Guard v3 + Smart Context` | Cải thiện / Ghi nhận |
+| Tập dữ liệu & Quy mô | `ViHOCR_1` gốc (Không nội suy) | `+ Bartpho_v2_fp16 + Edit Guard v3 + Smart Context` | Cải thiện / Ghi nhận |
 | --- | --- | --- | --- |
 | **`UIT-HWDB val`** (678 dòng, 25 người viết, có nhãn) | CER `2.13%` · WER `6.15%` · EM `45.28%` | **CER `1.73%` · WER `4.40%` · EM `59.14%`** | **-18.7% lỗi ký tự** · **-28.5% WER** · **+13.86 pp EM** ($p = 1.41 \times 10^{-18}$) |
 | **`UIT-HWDB test`** (201 dòng, 6 người viết, giữ kín) | CER `4.94%` · WER `13.31%` · EM `36.32%` | **CER `4.38%` · WER `10.61%` · EM `50.25%`** | **-11.3% lỗi ký tự** · **-20.3% WER** · **+13.93 pp EM** ($p = 1.46 \times 10^{-7}$); riêng 5/6 người viết thường giảm **-32.9%** lỗi |
@@ -84,7 +84,7 @@ Toàn bộ thí nghiệm hậu xử lý đều được lọc **0.00% rò rỉ 4
 | --- | --- | --- |
 | **Ứng dụng Android** | [apps/android](apps/android/README.md) | App Flutter: chụp webcam Pi, cắt/chỉnh ảnh, bật/tắt *Nội suy BARTpho*, gửi hàng loạt, lưu nháp cục bộ |
 | **Ứng dụng Windows Desktop** | [apps/desktop](apps/desktop/README.md) | App Tauri 2 (Rust + HTML/CSS/JS): không cần Python cục bộ, bật/tắt *Nội suy sửa lỗi (BARTpho)*, token lưu DPAPI |
-| **Compute Server & Web Admin** | [services/compute](services/compute/README.md) | Backend ASP.NET Core 10, Web Admin Next.js, Worker Python (`Native + ML_s44 + Bartpho_v2_fp16`) |
+| **Compute Server & Web Admin** | [services/compute](services/compute/README.md) | Backend ASP.NET Core 10, Web Admin Next.js, Worker Python (`Native + ViHOCR_1 + Bartpho_v2_fp16`) |
 | **Worker Native Preprocessing** | [services/compute/worker/native](services/compute/worker/native/README.md) | Bộ tiền xử lý & tách dòng Native của nhóm bàn giao |
 | **Raspberry Pi Gateway** | [services/gateway](services/gateway/README.md) | Dịch vụ Rust (Tokio/Axum): xác minh Google, broker MJPEG webcam, điều phối upload, telemetry/TFT |
 | **Hợp đồng & Core dùng chung** | [shared/contracts](shared/contracts/openapi-v2.json), `shared/client-core` | Đặc tả OpenAPI v2, kiểu dữ liệu Rust và client truyền tải dùng chung |
@@ -97,8 +97,8 @@ Toàn bộ thí nghiệm hậu xử lý đều được lọc **0.00% rò rỉ 4
 ## Khởi chạy nhanh trên máy chủ Windows
 
 1. **Chuẩn bị trọng số AI cục bộ** *(các file trọng số lớn không lưu trong Git)*:
-   - Model nhận dạng chữ viết tay: đặt tại `services/compute/models/ML_s44/ml_s44_fp16.pth`.
-   - Model hậu xử lý nội suy (tùy chọn): đặt tại `services/compute/models/Bartpho_v2_fp16/model.safetensors` *(các file cấu hình/tokenizer và `edit_guard_config.json` đã có sẵn trong repo; nếu thiếu `model.safetensors`, worker tự động fallback an toàn về chạy `ML_s44` thuần)*.
+   - Model nhận dạng chữ viết tay: đặt tại `services/compute/models/ViHOCR_1/vihocr_1_fp16.pth`.
+   - Model hậu xử lý nội suy (tùy chọn): đặt tại `services/compute/models/Bartpho_v2_fp16/model.safetensors` *(các file cấu hình/tokenizer và `edit_guard_config.json` đã có sẵn trong repo; nếu thiếu `model.safetensors`, worker tự động fallback an toàn về chạy `ViHOCR_1` thuần)*.
 2. **Chạy Compute Server & Web Admin:**
    ```powershell
    services/compute/Run-Server.cmd

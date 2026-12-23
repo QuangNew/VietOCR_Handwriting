@@ -1,4 +1,4 @@
-"""Server-only DirectML adapter for the verified ML_s44 FP32 export."""
+"""Server-only DirectML adapter for the verified ViHOCR_1 FP32 export."""
 import hashlib,json,math
 from pathlib import Path
 import numpy as np
