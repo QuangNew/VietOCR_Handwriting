@@ -10,10 +10,18 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http.Features;
 using VietOcr.Server;
 
-var root = ServerOptions.FindRoot();
+var controlOnly = Environment.GetEnvironmentVariable("VIETOCR_CONTROL_ONLY") == "1";
+var root = controlOnly ? Directory.GetCurrentDirectory() : ServerOptions.FindRoot();
 var builder = WebApplication.CreateBuilder(args);
-builder.Configuration.AddJsonFile(Path.Combine(root,"backend/VietOcr.Server/appsettings.json"),optional:false)
+if (!controlOnly) builder.Configuration.AddJsonFile(Path.Combine(root,"backend/VietOcr.Server/appsettings.json"),optional:false)
     .AddJsonFile(Path.Combine(root,"server.local.json"), optional:true, reloadOnChange:false).AddEnvironmentVariables();
+if (controlOnly)
+{
+    builder.Configuration["AllowedHosts"] = "*";
+    var bind = Environment.GetEnvironmentVariable("RENDER") == "true" ? "0.0.0.0" : "127.0.0.1";
+    builder.WebHost.UseUrls($"http://{bind}:" + int.Parse(Environment.GetEnvironmentVariable("PORT") ?? "10000"));
+    builder.Services.AddSingleton<ComputeRelay>();
+}
 var options = builder.Configuration.GetSection("Server").Get<ServerOptions>() ?? new(); options.Root = root;
 if (options.WorkerBudgetMiB < 100 || options.ReserveVramMiB < 512 || options.QueueCapacity < 1 || options.InitialWorkers < 0 ||
     options.RetentionHours is < 1 or > 720 || options.JobTimeoutSeconds is < 5 or > 600 || options.MaxUploadMiB is < 1 or > 64 ||
@@ -34,28 +42,32 @@ if (args.Contains("--create-admin"))
     Console.WriteLine(); await store.CreateAdmin(username.Trim(), password.ToString());
     Console.WriteLine("Administrator created. No public registration endpoint is enabled."); return;
 }
-builder.WebHost.ConfigureKestrel(k => { k.Limits.MaxRequestBodySize = 65L*1048576;
+builder.WebHost.ConfigureKestrel(k => { k.Limits.MaxRequestBodySize = controlOnly ? 65536 : 65L*1048576;
     k.Limits.MaxConcurrentConnections=128;k.AddServerHeader = false; });
 builder.Services.Configure<FormOptions>(f => { f.MultipartBodyLengthLimit = 64*1048576L;
     f.MemoryBufferThreshold = 64*1024; });
-builder.Services.AddSingleton(options); builder.Services.AddSingleton<Store>(); builder.Services.AddSingleton<Hardware>();
-builder.Services.AddSingleton<Coordinator>(); builder.Services.AddHostedService(p => p.GetRequiredService<Coordinator>());
-builder.Services.AddSingleton<Metrics>();
-builder.Services.AddSingleton<GoogleAccounts>();
-builder.Services.AddSingleton<IFlowDatabase,FlowDatabase>();
-builder.Services.AddSingleton<IImageVerifier,PillowImageVerifier>();
-builder.Services.AddSingleton<V2Spool>();
-builder.Services.AddSingleton<JobCorrectionStore>();
-builder.Services.AddSingleton<JobArtifactStore>();
-builder.Services.AddSingleton<ResultTickets>();
-builder.Services.AddSingleton<ServerLoadMonitor>();
-builder.Services.AddHostedService(p=>p.GetRequiredService<ServerLoadMonitor>());
+builder.Services.AddSingleton(options); builder.Services.AddSingleton<Store>();
+if (!controlOnly)
+{
+    builder.Services.AddSingleton<Hardware>();
+    builder.Services.AddSingleton<Coordinator>(); builder.Services.AddHostedService(p => p.GetRequiredService<Coordinator>());
+    builder.Services.AddSingleton<Metrics>();
+    builder.Services.AddSingleton<GoogleAccounts>();
+    builder.Services.AddSingleton<IFlowDatabase,FlowDatabase>();
+    builder.Services.AddSingleton<IImageVerifier,PillowImageVerifier>();
+    builder.Services.AddSingleton<V2Spool>();
+    builder.Services.AddSingleton<JobCorrectionStore>();
+    builder.Services.AddSingleton<JobArtifactStore>();
+    builder.Services.AddSingleton<ResultTickets>();
+    builder.Services.AddSingleton<ServerLoadMonitor>();
+    builder.Services.AddHostedService(p=>p.GetRequiredService<ServerLoadMonitor>());
+}
 var protection=builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(options.Runtime,"keys")))
     .SetApplicationName("VietOCR.Control");
 if(OperatingSystem.IsWindows()) protection.ProtectKeysWithDpapi();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(c => {
     c.Cookie.Name = "vietocr.admin"; c.Cookie.HttpOnly = true; c.Cookie.SameSite = SameSiteMode.Strict;
-    c.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest; c.ExpireTimeSpan = TimeSpan.FromHours(8); c.SlidingExpiration = true;
+    c.Cookie.SecurePolicy = controlOnly ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest; c.ExpireTimeSpan = TimeSpan.FromHours(8); c.SlidingExpiration = true;
     c.Events.OnRedirectToLogin = ctx => { ctx.Response.StatusCode=401; return Task.CompletedTask; };
     c.Events.OnRedirectToAccessDenied = ctx => { ctx.Response.StatusCode=403; return Task.CompletedTask; };
     c.Events.OnValidatePrincipal=async ctx=>{
@@ -65,7 +77,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     };
 });
 builder.Services.AddAuthorization();
-builder.Services.AddAntiforgery(a => { a.HeaderName="X-CSRF-TOKEN"; a.Cookie.Name="vietocr.csrf"; a.Cookie.SameSite=SameSiteMode.Strict; });
+builder.Services.AddAntiforgery(a => { a.HeaderName="X-CSRF-TOKEN"; a.Cookie.Name="vietocr.csrf"; if(controlOnly)a.Cookie.SecurePolicy=CookieSecurePolicy.Always; a.Cookie.SameSite=SameSiteMode.Strict; });
 builder.Services.AddRateLimiter(r => {
     r.RejectionStatusCode=429;
     r.OnRejected = async (ctx,ct) => { ctx.HttpContext.Response.Headers.RetryAfter="10";
@@ -79,6 +91,21 @@ builder.Services.AddRateLimiter(r => {
         _=>new FixedWindowRateLimiterOptions { PermitLimit=600,Window=TimeSpan.FromMinutes(1),QueueLimit=0 }));
 });
 var app = builder.Build();
+if (controlOnly)
+{
+    await app.Services.GetRequiredService<Store>().Initialize(coordinator:false);
+    app.Use(async (ctx,next) => {
+        // HTTPS terminates at Render. Never trust a client-provided forwarded host.
+        ctx.Response.Headers["X-Frame-Options"]="DENY";
+        ctx.Response.Headers["X-Content-Type-Options"]="nosniff";
+        ctx.Response.Headers["Referrer-Policy"]="same-origin";
+        ctx.Response.Headers["Content-Security-Policy"]="frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'";
+        ctx.Request.Scheme="https";
+        await next();
+    });
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+}
 app.Use(async (ctx,next) => {
     ctx.Response.Headers.XContentTypeOptions="nosniff"; ctx.Response.Headers.CacheControl="no-store";
     var started=Stopwatch.GetTimestamp();
@@ -120,6 +147,7 @@ app.Use(async (ctx,next) => {
 });
 app.UseRateLimiter();
 app.MapGet("/api/health/live",() => Results.Ok(new { status="alive" }));
+if (!controlOnly) {
 app.MapGet("/api/public/config",()=>Results.Ok(new {supabaseUrl=options.SupabaseUrl,
     publishableKey=options.SupabasePublishableKey,authProvider="google",ocrMode="server-only",
     androidRedirect="vn.pbl4.vietocr://auth/callback",desktopRedirect="http://127.0.0.1:47821/auth/callback",
@@ -136,6 +164,7 @@ app.MapGet("/api/internal/v2/status",(HttpContext ctx,ServerLoadMonitor monitor)
 });
 app.MapGet("/api/health/ready",(Coordinator c) => c.Ready && c.Workers.Any(w=>w.State is "idle" or "busy")
     ? Results.Ok(new { status="ready" }) : Results.Json(new { status="not_ready" },statusCode:503));
+}
 app.MapGet("/api/admin/auth/csrf",(HttpContext ctx,IAntiforgery csrf) => Results.Ok(new { token=csrf.GetAndStoreTokens(ctx).RequestToken }));
 app.MapPost("/api/admin/auth/login",async (LoginRequest request,HttpContext ctx,Store store) => {
     if(string.IsNullOrEmpty(request.Username) || string.IsNullOrEmpty(request.Password) || request.Username.Length>64 || request.Password.Length>1024) return Results.Unauthorized();
@@ -161,34 +190,58 @@ adminRoutes.MapPost("/auth/password",async(ChangePasswordRequest request,HttpCon
     await store.ChangePassword(user.Id,request.NewPassword);await ctx.SignOutAsync();
     return Results.NoContent();
 }).RequireRateLimiting("login");
-adminRoutes.MapGet("/snapshot",async (Metrics metrics) => Results.Ok(await metrics.Snapshot()));
-adminRoutes.MapGet("/workers",(Coordinator c)=>Results.Ok(c.Workers));
-adminRoutes.MapGet("/devices",async(Hardware h,HttpContext ctx)=>Results.Ok(await h.Devices(ctx.RequestAborted)));
-adminRoutes.MapPost("/workers",async (NewWorker? request,Coordinator c,HttpContext ctx,Store store)=>{var worker=await c.AddWorker(ctx.RequestAborted,request?.Device??"auto");
-    await store.RecordAudit(ctx.User.Identity!.Name!,"worker.add",worker.Id);return Results.Ok(worker);});
-adminRoutes.MapDelete("/workers/{id}",async (string id,Coordinator c,Store store,HttpContext ctx)=>{ await c.RemoveWorker(id);
-    await store.RecordAudit(ctx.User.Identity!.Name!,"worker.drain",id);return Results.Accepted(); });
 adminRoutes.MapGet("/clients",async (Store store)=>Results.Ok(await store.Clients()));
 adminRoutes.MapPost("/clients",async (NewClient request,Store store,HttpContext ctx)=>{ var created=await store.CreateClient(request,ctx.User.Identity!.Name!); return Results.Ok(new { client=created.Client,key=created.Key }); });
 adminRoutes.MapPut("/clients/{id}",async(string id,UpdateClient request,Store store,HttpContext ctx)=>
     Results.Ok(await store.UpdateClient(id,request,ctx.User.Identity!.Name!)));
 adminRoutes.MapPost("/clients/{id}/rotate",async(string id,Store store,HttpContext ctx)=>{var v=await store.Rotate(id,ctx.User.Identity!.Name!);return Results.Ok(new{client=v.Client,key=v.Key});});
 adminRoutes.MapDelete("/clients/{id}",async (string id,Store store,HttpContext ctx)=>{ await store.Revoke(id,ctx.User.Identity!.Name!); return Results.NoContent(); });
-adminRoutes.MapGet("/settings",async(Store store)=>Results.Ok(await store.Settings()));
-var settingsLock=new SemaphoreSlim(1,1);
-adminRoutes.MapPut("/settings",async(RuntimeSettings value,Store store,HttpContext ctx)=>{
-    value.Validate();await settingsLock.WaitAsync(ctx.RequestAborted);
-    try{await store.SaveSettings(value,ctx.User.Identity!.Name!);value.Apply(options);return Results.Ok(value);}
-    finally{settingsLock.Release();}});
 adminRoutes.MapGet("/audit",async(Store store)=>Results.Ok(await store.Audit()));
-adminRoutes.MapPost("/queue/cancel-pending",async(Store store,Coordinator c,HttpContext ctx)=>{
-    var jobs=await store.Jobs(int.MaxValue,true);var count=0;
-    foreach(var job in jobs.Where(j=>j.State=="queued")){await c.Cancel(job);count++;}
-    await store.RecordAudit(ctx.User.Identity!.Name!,"queue.cancelPending");return Results.Ok(new{cancelled=count});});
 adminRoutes.MapGet("/jobs",async (Store store)=>Results.Ok((await store.Jobs()).Select(PublicJob)));
 adminRoutes.MapGet("/jobs/{id}",async(string id,Store store)=> await store.Find(id) is { } job ? Results.Ok(PublicJob(job)):Results.NotFound());
-adminRoutes.MapDelete("/jobs/{id}",async (string id,Store store,Coordinator c)=>{
-    var job=await store.Find(id); if(job==null)return Results.NotFound(); await c.Cancel(job); return Results.Accepted(); });
+if (controlOnly)
+{
+    ComputeRelay.Map(adminRoutes);
+    await app.RunAsync();
+    return;
+}
+
+var settingsLock=new SemaphoreSlim(1,1);
+MapCompute(adminRoutes);
+var bridge = app.MapGroup(ComputeRelay.Path);
+bridge.AddEndpointFilter(async (invocation, next) => {
+    var ctx=invocation.HttpContext;
+    if(!ctx.Request.IsHttps && (ctx.Connection.RemoteIpAddress is not {} ip || !System.Net.IPAddress.IsLoopback(ip)))
+        return Results.StatusCode(426);
+    if(!GatewayTelemetryCredential.Validate(ctx.Request.Headers.Authorization.ToString(),
+        builder.Configuration["ControlRelaySha256"] ?? "")) return Results.Unauthorized();
+    var actor=ctx.Request.Headers["X-Control-Admin"].ToString();
+    if(!Guid.TryParse(actor,out var id))return Results.Unauthorized();
+    ctx.User=new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name,"render:"+id.ToString("N"))],"control"));
+    return await next(invocation);
+});
+MapCompute(bridge);
+void MapCompute(RouteGroupBuilder adminRoutes)
+{
+    adminRoutes.MapGet("/snapshot",async (Metrics metrics) => Results.Ok(await metrics.Snapshot()));
+    adminRoutes.MapGet("/workers",(Coordinator c)=>Results.Ok(c.Workers));
+    adminRoutes.MapGet("/devices",async(Hardware h,HttpContext ctx)=>Results.Ok(await h.Devices(ctx.RequestAborted)));
+    adminRoutes.MapPost("/workers",async (NewWorker? request,Coordinator c,HttpContext ctx,Store store)=>{var worker=await c.AddWorker(ctx.RequestAborted,request?.Device??"auto");
+        await store.RecordAudit(ctx.User.Identity!.Name!,"worker.add",worker.Id);return Results.Ok(worker);});
+    adminRoutes.MapDelete("/workers/{id}",async (string id,Coordinator c,Store store,HttpContext ctx)=>{ await c.RemoveWorker(id);
+        await store.RecordAudit(ctx.User.Identity!.Name!,"worker.drain",id);return Results.Accepted(); });
+    adminRoutes.MapGet("/settings",async(Store store)=>Results.Ok(await store.Settings()));
+    adminRoutes.MapPut("/settings",async(RuntimeSettings value,Store store,HttpContext ctx)=>{
+        value.Validate();await settingsLock.WaitAsync(ctx.RequestAborted);
+        try{await store.SaveSettings(value,ctx.User.Identity!.Name!);value.Apply(options);return Results.Ok(value);}
+        finally{settingsLock.Release();}});
+    adminRoutes.MapPost("/queue/cancel-pending",async(Store store,Coordinator c,HttpContext ctx)=>{
+        var jobs=await store.Jobs(int.MaxValue,true);var count=0;
+        foreach(var job in jobs.Where(j=>j.State=="queued")){await c.Cancel(job);count++;}
+        await store.RecordAudit(ctx.User.Identity!.Name!,"queue.cancelPending");return Results.Ok(new{cancelled=count});});
+    adminRoutes.MapDelete("/jobs/{id}",async (string id,Store store,Coordinator c)=>{
+        var job=await store.Find(id); if(job==null)return Results.NotFound(); await c.Cancel(job); return Results.Accepted(); });
+}
 var api=app.MapGroup("/api/v1");
 api.MapGet("/me",async(HttpContext ctx,Store store)=>Results.Ok(await store.Usage(((ApiClient)ctx.Items["client"]!).Id))).RequireRateLimiting("poll");
 api.MapGet("/jobs",async(HttpContext ctx,Store store)=>Results.Ok((await store.Jobs(100,client:((ApiClient)ctx.Items["client"]!).Id)).Select(PublicJob))).RequireRateLimiting("poll");

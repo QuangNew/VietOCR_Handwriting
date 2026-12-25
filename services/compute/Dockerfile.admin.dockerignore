@@ -1,0 +1,12 @@
+**
+!backend/
+!backend/VietOcr.Server/
+!backend/VietOcr.Server/*.cs
+!backend/VietOcr.Server/*.csproj
+!backend/VietOcr.Server/appsettings.json
+!web/
+!web/package*.json
+!web/next.config.ts
+!web/tsconfig.json
+!web/src/
+!web/src/**

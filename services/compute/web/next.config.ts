@@ -20,4 +20,7 @@ const config: NextConfig = {
     ] }];
   },
 };
-export default config;
+// Render serves the exported dashboard and its same-origin API in one ASP.NET process.
+export default process.env.VIETOCR_EXPORT === "1"
+  ? { output: "export", poweredByHeader: false } satisfies NextConfig
+  : config;

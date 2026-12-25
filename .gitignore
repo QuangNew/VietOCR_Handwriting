@@ -11,3 +11,5 @@ __pycache__/
 /services/gateway/runtime/
 /infra/raspberry/a4/rectify.so*
 VietnameseOCRTextCorrection/
+
+/services/compute/web/out/
