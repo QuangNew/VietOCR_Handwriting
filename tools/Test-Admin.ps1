@@ -1,7 +1,7 @@
 #Requires -Version 7
 param([switch]$ComputeOnline)
 $ErrorActionPreference = 'Stop'
-$web = 'https://viethandocr-admin.onrender.com'
+$web = 'https://admin.quangnew.tech'
 function Assert-Endpoint([string]$Url, [int]$Status) {
     $response = Invoke-WebRequest $Url -SkipHttpErrorCheck -MaximumRedirection 0 -TimeoutSec 100
     if ($response.StatusCode -ne $Status) {
@@ -9,6 +9,7 @@ function Assert-Endpoint([string]$Url, [int]$Status) {
     }
     Write-Output "OK $Status $Url"
 }
+Assert-Endpoint 'https://viethandocr-admin.onrender.com/api/health/live' 200
 Assert-Endpoint "$web/" 200
 Assert-Endpoint "$web/api/health/live" 200
 Assert-Endpoint "$web/api/admin/snapshot" 401

@@ -199,7 +199,7 @@ Pi không phải máy chạy model AI.
 |---|---|
 | `https://api.quangnew.tech` | Nhập trong ô **Địa chỉ Raspberry** của app |
 | `https://ocr.quangnew.tech` | Pi dùng gửi ảnh; app tự dùng địa chỉ này để nhận kết quả |
-| [Admin Render](https://viethandocr-admin.onrender.com) | Quản trị từ điện thoại hoặc máy tính |
+| [Admin Render](https://admin.quangnew.tech) | Quản trị từ điện thoại hoặc máy tính |
 | `http://127.0.0.1:3000` | Mở trình duyệt **trên máy Windows server** để quản trị |
 | `http://127.0.0.1:5080/api/health/live` | Kiểm API compute ngay trên Windows |
 | `http://127.0.0.1:5082/health/live` | Kiểm gateway ngay trên Pi, bằng SSH |
@@ -951,7 +951,7 @@ hai bản staging. Rotate một phía gây 401; dừng, đồng bộ hai phía, 
 
 #### Mở trang quản trị từ xa
 
-1. Trên điện thoại hoặc máy tính, mở [VietHandOCR Admin](https://viethandocr-admin.onrender.com). Nếu dịch vụ Free đang ngủ, chờ trang khởi động.
+1. Trên điện thoại hoặc máy tính, mở [VietHandOCR Admin](https://admin.quangnew.tech). Nếu dịch vụ Free đang ngủ, chờ trang khởi động.
 2. Nhập tên và mật khẩu admin đang dùng ở bản Windows. Bấm **Vào không gian quản trị**. Tài khoản Google của ứng dụng chỉ dùng cho OCR.
 3. Khi laptop tắt, bạn vẫn có thể mở **Tài khoản & API** để đổi hạn mức, khóa tài khoản, mở **Hàng đợi** để xem lịch sử đã lưu và đọc **Nhật ký quản trị**. Khi Render khởi động lại, bạn có thể cần đăng nhập lại.
 4. Để chạy OCR, bật laptop, kết nối mạng và bật Pi. Mở PowerShell ở thư mục gốc dự án. Nếu chưa chạy máy OCR, dùng hai lệnh dưới đây, giữ cửa sổ mở. Nếu đã chạy server ở mục A, chỉ chạy lệnh đầu tiên.
@@ -963,6 +963,8 @@ dotnet run -c Release --no-launch-profile --project services/compute/backend/Vie
 
 5. Quay lại **Tổng quan**, bấm **Làm mới**. Khi thấy tên GPU và worker, bạn có thể mở **WorkerSpace** và **Cấu hình server**. Nếu vẫn ngoại tuyến, kiểm tra [API trên laptop](http://127.0.0.1:5080/api/health/live) và cửa sổ PowerShell. Kiểm tra kết nối bằng `./tools/Test-Admin.ps1 -ComputeOnline`. Lệnh kiểm tra không yêu cầu mật khẩu.
 6. Để tắt, đợi hàng đợi trống, bấm **Ctrl+C** trong cửa sổ chạy máy OCR rồi chạy `./tools/Start-ComputeTunnel.ps1 -Stop`. Trang Render vẫn hoạt động.
+
+**Tên miền quản trị** — [admin.quangnew.tech](https://admin.quangnew.tech) là địa chỉ chính. [Địa chỉ Render dự phòng](https://viethandocr-admin.onrender.com) dùng cùng tài khoản nhưng có phiên đăng nhập riêng. Nếu phải cấu hình lại, vào Render → **Settings → Custom Domains → Add Custom Domain**, nhập `admin.quangnew.tech`. Trong Cloudflare chọn `quangnew.tech` → **DNS → Records → Add record**, chọn **CNAME**, Name `admin`, Target `viethandocr-admin.onrender.com`, **DNS only**, TTL **Auto**, rồi **Save**. Nếu bản ghi đã có, kiểm tra giá trị thay vì tạo bản sao. Quay lại Render, bấm **Verify** và chờ chứng chỉ. Giữ nguyên tunnel `api` và `ocr`. Dùng PowerShell 7 chạy `./tools/Test-Admin.ps1` để kiểm tra cả hai địa chỉ.
 
 **Thiết lập Render đã dùng** — [Dashboard dịch vụ](https://dashboard.render.com/web/srv-dcn59bd9fdbs73cteet0) → **Settings**. Web Service Docker, Singapore, Free, nhánh `main`, Root Directory `services/compute`, Dockerfile `./Dockerfile.admin`, context `.`, health check `/api/health/live`. Render tự build lại khi mã trong thư mục dịch vụ thay đổi. Giao diện Next.js được xuất thành tệp tĩnh và C# phục vụ cùng địa chỉ. Container không chạy Python hay giành quyền quản lý hàng đợi.
 
