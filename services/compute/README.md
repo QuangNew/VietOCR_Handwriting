@@ -6,13 +6,9 @@ Compute nhận OCR qua Raspberry. Xem [DevTodo](../../DevTodo.md) để mở d�
 
 ## Chạy trên máy này
 
-```powershell
-services/compute/Run-Server.cmd
-# Chỉ dành cho phát triển trong LAN tin cậy:
-services/compute/Run-Server.cmd -Lan
-```
+Mở **VietOCR Control** rồi bấm **Bật tất cả**, hoặc nhấp đúp [Start-VietOCR.bat](../../Start-VietOCR.bat) và giữ cửa sổ mở. Xem [hướng dẫn](../../DevTodo.md#server). Quản lý tài khoản và hàng đợi tại [web quản trị trên Render](https://admin.quangnew.tech) kể cả khi laptop tắt.
 
-Dashboard: `http://127.0.0.1:3000`; compute nội bộ: `http://127.0.0.1:5080`. Client cấu hình HTTPS của Pi, không kết nối trực tiếp cổng5080 để gửi ảnh. API v1 mặc định trả410. Webcam nằm trên Pi; firmware và client BLE/ESP32 đã gỡ.
+Để phát triển web tại máy, chờ hàng đợi trống và dừng máy OCR trước khi chạy `services/compute/Run-Server.cmd -Dev` từ thư mục gốc. Web cục bộ ở `http://127.0.0.1:3000`, máy OCR ở `http://127.0.0.1:5080`. Client gửi ảnh qua HTTPS của Pi bằng API v2. API v1 mặc định trả 410.
 
 Tài khoản quản trị hiện có đã chuyển sang Supabase. Thông tin đăng nhập trên máy nằm trong `runtime/admin-first-login.txt` (private, không commit). Tạo admin khác bằng `tools/New-Admin.ps1`; không có đăng ký admin công khai. Chạy `tools/Build-Server.ps1` sau khi sửa mã.
 

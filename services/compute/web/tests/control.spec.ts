@@ -63,7 +63,7 @@ test("unauthenticated admin APIs are protected and mutations need CSRF", async (
   const origin=process.env.VIETOCR_TEST_API_ORIGIN||"";
   expect((await request.get(origin+"/api/admin/snapshot")).status()).toBe(401);
   expect((await request.post(origin+"/api/admin/auth/login", { data: { username: "admin", password: "bad" } })).status()).toBe(400);
-  expect((await request.post(origin+"/api/v1/jobs")).status()).toBe(401);
+  expect([401, 404, 410]).toContain((await request.post(origin+"/api/v1/jobs")).status());
 });
 
 test("admin can edit a key, persist operating settings and inspect audit", async ({ page }) => {

@@ -41,14 +41,17 @@ flowchart LR
 
     subgraph Compute["Máy chủ Compute (Windows)"]
         API["VietOcr.Server (ASP.NET Core 10)"]
-        WEB["Web Admin Console (Next.js)"]
+        CTRL["VietOCR Control (Windows)"]
         WK["Python Worker: Native -> ViHOCR_1 -> (tùy chọn) Bartpho_v2_fp16"]
         API --> WK
-        WEB --> API
+        CTRL -- "Điều khiển cục bộ" --> API
     end
 
     SB["Supabase (Google Auth · PostgreSQL · RLS · Quota)"]
 
+    WEB["admin.quangnew.tech (Render)"]
+    WEB -- "Tài khoản và lịch sử" --> SB
+    WEB -- "Worker và trạng thái qua tunnel" --> API
     AND -- "HTTPS (Cloudflare Tunnel)" --> GW
     DESK -- "HTTPS (Cloudflare Tunnel)" --> GW
     GW -- "Ingress & Result Tickets" --> API
@@ -99,12 +102,9 @@ Toàn bộ thí nghiệm hậu xử lý đều được lọc **0.00% rò rỉ 4
 1. **Chuẩn bị trọng số AI cục bộ** *(các file trọng số lớn không lưu trong Git)*:
    - Model nhận dạng chữ viết tay: đặt tại `services/compute/models/ViHOCR_1/vihocr_1_fp16.pth`.
    - Model hậu xử lý nội suy (tùy chọn): đặt tại `services/compute/models/Bartpho_v2_fp16/model.safetensors` *(các file cấu hình/tokenizer và `edit_guard_config.json` đã có sẵn trong repo; nếu thiếu `model.safetensors`, worker tự động fallback an toàn về chạy `ViHOCR_1` thuần)*.
-2. **Chạy Compute Server & Web Admin:**
-   ```powershell
-   services/compute/Run-Server.cmd
-   ```
-   - Giao diện quản trị mở tại `http://127.0.0.1:3000`; compute nội bộ lắng nghe tại `http://127.0.0.1:5080`.
-   - Khi sửa mã backend/web, build lại bằng `services/compute/tools/Build-Server.ps1`.
+2. **Bật máy OCR**
+   - Mở **VietOCR Control** rồi bấm **Bật tất cả**, hoặc nhấp đúp [Start-VietOCR.bat](Start-VietOCR.bat) và giữ cửa sổ mở. Xem [hướng dẫn](DevTodo.md#server). Quản lý tài khoản và hàng đợi tại [web quản trị trên Render](https://admin.quangnew.tech) kể cả khi laptop tắt.
+   - Để phát triển web tại máy, chờ hàng đợi trống và dừng máy OCR trước khi chạy `services/compute/Run-Server.cmd -Dev` từ thư mục gốc.
 3. **Mở ứng dụng Client:**
    - **Desktop:** Chạy `apps/desktop/Run-Desktop.cmd` (hoặc build `apps/desktop/dist/vietocr-desktop.exe`).
    - **Android:** Cài gói APK phát hành trong `apps/android/dist/` và kết nối tới địa chỉ HTTPS của Raspberry Pi Gateway.

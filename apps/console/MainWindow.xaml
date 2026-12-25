@@ -1,0 +1,68 @@
+<Window x:Class="VietControl.MainWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="VietHandOCR · Máy OCR" Width="462" SizeToContent="Height" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
+ Background="#101315" Foreground="#F3F6F7" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="#292F33"/><Setter Property="Foreground" Value="#F2F5F7"/>
+   <Setter Property="Padding" Value="13,9"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value="0.82"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.43"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="card" TargetType="Border">
+   <Setter Property="Background" Value="#1B2023"/><Setter Property="BorderBrush" Value="#30373B"/>
+   <Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="12"/><Setter Property="Padding" Value="15"/>
+   <Setter Property="Margin" Value="0,0,0,10"/>
+  </Style>
+  <Style x:Key="hint" TargetType="TextBlock"><Setter Property="Foreground" Value="#ADB9C2"/><Setter Property="FontSize" Value="13"/></Style>
+  <Style x:Key="metric" TargetType="TextBlock"><Setter Property="FontSize" Value="21"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="0,3,0,0"/></Style>
+ </Window.Resources>
+ <StackPanel Margin="21">
+  <DockPanel Margin="0,0,0,20">
+   <Border Background="#B7E78B" Width="42" Height="42" CornerRadius="12" Margin="0,0,12,0">
+    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="26" Foreground="#193411" FontWeight="Bold">V</TextBlock>
+   </Border>
+   <Button DockPanel.Dock="Right" VerticalAlignment="Center" Click="Admin">Web admin ↗</Button>
+   <StackPanel><TextBlock FontWeight="Bold" FontSize="20">VietHandOCR</TextBlock><TextBlock x:Name="Machine" Style="{StaticResource hint}"/></StackPanel>
+  </DockPanel>
+  <Border Style="{StaticResource card}">
+   <StackPanel>
+    <DockPanel>
+     <Button x:Name="AiSwitch" DockPanel.Dock="Right" Click="ToggleAI" Width="76" VerticalAlignment="Center">Bật</Button>
+     <StackPanel><TextBlock FontWeight="SemiBold" FontSize="16">Máy chủ AI</TextBlock>
+      <TextBlock x:Name="AiStatus" Margin="0,4,0,0">Đang kiểm tra…</TextBlock></StackPanel>
+    </DockPanel>
+    <Border BorderThickness="0,1,0,0" BorderBrush="#32393E" Margin="0,15,0,0" Padding="0,12,0,0">
+     <UniformGrid Columns="4">
+      <StackPanel><TextBlock Style="{StaticResource hint}">Worker</TextBlock><TextBlock Style="{StaticResource metric}" Name="Workers">—</TextBlock></StackPanel>
+      <StackPanel><TextBlock Style="{StaticResource hint}">Chờ xử lý</TextBlock><TextBlock Style="{StaticResource metric}" Name="Queue">—</TextBlock></StackPanel>
+      <StackPanel><TextBlock Style="{StaticResource hint}">CPU</TextBlock><TextBlock Style="{StaticResource metric}" Name="Cpu">—</TextBlock></StackPanel>
+      <StackPanel><TextBlock Style="{StaticResource hint}">RAM</TextBlock><TextBlock Style="{StaticResource metric}" Name="Ram">—</TextBlock></StackPanel>
+     </UniformGrid>
+    </Border>
+   </StackPanel>
+  </Border>
+  <Border Style="{StaticResource card}">
+   <DockPanel><Button x:Name="TunnelSwitch" DockPanel.Dock="Right" Width="76" VerticalAlignment="Center" Click="ToggleTunnel">Bật</Button>
+    <StackPanel><TextBlock FontWeight="SemiBold" FontSize="16">Cloudflare Tunnel</TextBlock>
+    <TextBlock Name="TunnelStatus" Margin="0,4,0,0">Đang kiểm tra…</TextBlock></StackPanel>
+   </DockPanel>
+  </Border>
+  <Grid Margin="0,5,0,14"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+   <Button Name="Start" Background="#B7E78B" Foreground="#18340D" FontWeight="SemiBold" Click="StartAll">Bật tất cả</Button>
+   <Button Name="Restart" Grid.Column="1" Margin="8,0" Click="RestartAll">Khởi động lại</Button>
+   <Button Name="Stop" Grid.Column="2" Foreground="#FFA99F" Click="StopAll">Dừng tất cả</Button>
+  </Grid>
+  <TextBlock Name="Message" Style="{StaticResource hint}" TextWrapping="Wrap" Margin="1,0,1,13">Đóng cửa sổ để thu về khay hệ thống.</TextBlock>
+  <DockPanel><Button DockPanel.Dock="Right" Click="TrayHide">Thu vào khay</Button>
+   <Button DockPanel.Dock="Left" HorizontalAlignment="Left" Click="Logs">Nhật ký AI</Button>
+   <Button HorizontalAlignment="Left" Margin="8,0,0,0" Click="TunnelLogs">Log tunnel</Button></DockPanel>
+ </StackPanel>
+</Window>

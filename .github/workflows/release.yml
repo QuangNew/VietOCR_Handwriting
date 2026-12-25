@@ -1,4 +1,4 @@
-name: Release Desktop & Android
+name: Release VietHandOCR
 
 on:
   push:
@@ -50,6 +50,36 @@ jobs:
         with:
           name: release-desktop
           path: release-desktop/*
+          retention-days: 7
+          if-no-files-found: error
+
+  build-control:
+    name: OCR Control & server tests (Windows x64)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet test services/compute/backend/VietOcr.Server.Tests -c Release
+      - run: dotnet publish apps/console/VietOCR.Console.csproj -c Release --no-self-contained -o published-control
+      - name: Package the controller without machine configuration
+        shell: pwsh
+        run: |
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "dev-$($env:GITHUB_SHA.Substring(0,7))" }
+          New-Item -ItemType Directory -Path release-control | Out-Null
+          $name = "VietHandOCR-Control-$tag-windows-x64.zip"
+          $archive = Join-Path 'release-control' $name
+          Compress-Archive -Path published-control/VietOCR.Console.exe,published-control/VietOCR.Console.dll,published-control/VietOCR.Console.deps.json,published-control/VietOCR.Console.runtimeconfig.json -DestinationPath $archive
+          $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          [System.IO.File]::WriteAllText("$archive.sha256", "$hash  $name`n")
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-control
+          path: release-control/*
           retention-days: 7
           if-no-files-found: error
 
@@ -148,7 +178,7 @@ jobs:
 
   publish-release:
     name: Publish GitHub Release
-    needs: [build-desktop, build-android, build-gateway]
+    needs: [build-desktop, build-android, build-gateway, build-control]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -162,24 +192,27 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           cd release-assets
           cat *.sha256 > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+          CONTROL_FILE=$(ls VietHandOCR-Control-*.zip)
           DESKTOP_FILE=$(ls VietHandOCR-Desktop-*.exe)
           ANDROID_FILE=$(ls VietHandOCR-Android-*.apk)
           GATEWAY_FILE=$(ls VietHandOCR-Gateway-*.tar.gz)
           cat <<EOF > ../release-notes.md
           ## VietHandOCR ${TAG}
 
-          Bản phát hành chính thức ứng dụng **Windows Desktop**, **Android** và **Raspberry Pi Gateway (ARM64)** cho hệ thống nhận dạng chữ viết tay tiếng Việt **VietHandOCR** (\`Native + ViHOCR_1 + Bartpho_v2_fp16\`).
+          Bản phát hành chính thức ứng dụng **Windows Desktop**, **Android**, **VietOCR Control** và **Raspberry Pi Gateway (ARM64)** cho hệ thống nhận dạng chữ viết tay tiếng Việt **VietHandOCR** (\`Native + ViHOCR_1 + Bartpho_v2_fp16\`).
 
           ### Tệp cài đặt
           - **Windows Desktop (x64):** \`${DESKTOP_FILE}\` — tải về và chạy trực tiếp (Windows 10/11 với WebView2 Runtime).
+          - **VietOCR Control (máy AI Windows):** \`${CONTROL_FILE}\` — giải nén vào thư mục con trong mã nguồn cùng phiên bản rồi chạy \`VietOCR.Console.exe\`. Cần .NET 10 SDK, PowerShell 7 và máy AI đã [cấu hình](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/DevTodo.md). Gói này không chứa model hay khóa riêng.
           - **Android (arm64-v8a):** \`${ANDROID_FILE}\` — cài trực tiếp trên thiết bị Android 8.0+ (cho phép cài từ nguồn không xác định).
           - **Raspberry Pi 4B Gateway (linux-arm64):** \`${GATEWAY_FILE}\` — giải nén và cài bằng \`raspberry/install.sh\`.
 
           ### Camera A4
-          Với khay A4 đã căn trên Pi, Windows và Android xem trước và chụp cùng trang đã nắn phối cảnh 840 × 1188. Khi cài Pi mới, xem [hướng dẫn cài và căn khay](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/infra/raspberry/README.md#can-a4). Ảnh tải từ thiết bị vẫn giữ nguyên.
+          Với khay A4 đã căn trên Pi, Windows và Android xem trước và chụp cùng trang đã nắn phối cảnh theo khung giấy. Khi cài Pi mới, xem [hướng dẫn cài và căn khay](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/infra/raspberry/README.md#can-a4). Ảnh tải từ thiết bị vẫn giữ nguyên.
 
           ### Hướng dẫn nhanh
-          1. Mở ứng dụng và nhập địa chỉ HTTPS của **Raspberry Pi Gateway**.
+          1. Mở ứng dụng và kiểm tra địa chỉ **Raspberry Pi Gateway** nếu dùng máy chủ riêng.
           2. Đăng nhập bằng tài khoản **Google**.
           3. Chụp ảnh từ webcam Raspberry Pi hoặc chọn ảnh từ thiết bị; tùy chọn bật **Nội suy sửa lỗi (BARTpho)** trước khi gửi OCR.
 
@@ -194,10 +227,6 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           TITLE="VietHandOCR ${TAG}"
-          for REL_ID in $(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
-            --jq ".[] | select(.tag_name == \"${TAG}\" or (.draft == true and .name == \"${TITLE}\")) | .id"); do
-            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/${REL_ID}"
-          done
           gh release create "${TAG}" release-assets/* \
             --repo "${GITHUB_REPOSITORY}" \
             --title "${TITLE}" \

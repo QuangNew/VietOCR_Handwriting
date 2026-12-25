@@ -61,6 +61,7 @@ if (!controlOnly)
     builder.Services.AddSingleton<ResultTickets>();
     builder.Services.AddSingleton<ServerLoadMonitor>();
     builder.Services.AddHostedService(p=>p.GetRequiredService<ServerLoadMonitor>());
+    if (OperatingSystem.IsWindows()) builder.Services.AddHostedService<LocalControl>();
 }
 var protection=builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(options.Runtime,"keys")))
     .SetApplicationName("VietOCR.Control");
@@ -146,7 +147,7 @@ app.Use(async (ctx,next) => {
     await next();
 });
 app.UseRateLimiter();
-app.MapGet("/api/health/live",() => Results.Ok(new { status="alive" }));
+app.MapGet("/api/health/live",() => Results.Ok(new { status="alive", pid=controlOnly ? (int?)null : Environment.ProcessId }));
 if (!controlOnly) {
 app.MapGet("/api/public/config",()=>Results.Ok(new {supabaseUrl=options.SupabaseUrl,
     publishableKey=options.SupabasePublishableKey,authProvider="google",ocrMode="server-only",

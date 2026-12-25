@@ -74,6 +74,7 @@ public sealed class V2Spool(ServerOptions options,IFlowDatabase db,IImageVerifie
     public const int ChunkBytes=1024*1024;
     private readonly SemaphoreSlim[] gates=Enumerable.Range(0,64).Select(_=>new SemaphoreSlim(1,1)).ToArray();
     private readonly SemaphoreSlim uploads=new(options.ConcurrentUploads,options.ConcurrentUploads);
+    internal bool Uploading => uploads.CurrentCount < options.ConcurrentUploads;
     private string Root=>Path.Combine(options.Runtime,"v2-spool");
     private string Partial(FlowIntent i)=>Path.Combine(Root,$"{i.Id:D}.{i.Generation}.part");
     private string Receipt(FlowIntent i)=>Path.Combine(Root,$"{i.Id:D}.receipt.json");

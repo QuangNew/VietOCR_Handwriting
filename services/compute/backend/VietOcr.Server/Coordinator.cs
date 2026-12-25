@@ -23,6 +23,15 @@ public sealed class Coordinator(Store store, ServerOptions options, Hardware har
     public string? Error { get; private set; }
     public IReadOnlyList<WorkerView> Workers => workers.Values.Select(x => x.View).OrderBy(x => x.CreatedAt).ToArray();
     public int Queued => queue.Count;
+    // Sample both sides of the queue-to-worker handoff inside the dispatch lock.
+    internal bool HasWork
+    {
+        get
+        {
+            lock (workerGate)
+                return queue.Count > 0 || workers.Values.Any(w => w.State == "busy" || w.JobId != null);
+        }
+    }
     public void Enqueue(Job job) { signals.Register(job.Id);queue.Add(job); }
     public Task WaitForResult(string id,int seconds,CancellationToken ct)=>signals.Wait(id,TimeSpan.FromSeconds(Math.Clamp(seconds,0,10)),ct);
     public double RequiredMiB => Math.Max(Capacity.RequiredMiB(options.WorkerBudgetMiB, Workers),

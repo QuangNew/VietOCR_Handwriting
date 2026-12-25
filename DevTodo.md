@@ -130,8 +130,8 @@ các file được Git theo dõi.
 
 | Thành phần | Hiện trạng |
 |---|---|
-| Windows | Tauri 2/Rust 4.1.1, `apps/desktop/dist/vietocr-desktop.exe` |
-| Android | Flutter 4.1.1+22, `apps/android/dist/VietHandOCR-Android-v1.1.0-arm64.apk` |
+| Windows | Tauri 2/Rust 4.2.0, `apps/desktop/dist/vietocr-desktop.exe` |
+| Android | Flutter 4.2.0+23, `apps/android/dist/VietHandOCR-Android-v1.2.0-arm64.apk` |
 | Raspberry | Gateway và webcam đang chạy bằng systemd trên `rasp4gb` |
 | Webcam | MJPEG 1920 × 1080 @ 30. Với khay `desk`, Pi dò góc giấy, nới khung 10% cho cả xem và chụp. |
 | Database | Supabase, migrations v2 đã áp dụng; không chạy lại/reset |
@@ -245,7 +245,7 @@ API v1 mặc định tắt; không bật fallback gửi OCR đi tắt Pi.
 
 ```powershell
 Test-Path apps/desktop/dist/vietocr-desktop.exe
-Test-Path apps/android/dist/VietHandOCR-Android-v1.1.0-arm64.apk
+Test-Path apps/android/dist/VietHandOCR-Android-v1.2.0-arm64.apk
 Test-Path services/compute/.venv/Scripts/python.exe
 Test-Path services/compute/server.local.json
 Test-Path .toolchain/cloudflared/cloudflared-windows-amd64.exe
@@ -309,7 +309,7 @@ từ `services/compute/models/ViHOCR_1/`. Xem [hướng dẫn kiểm tiền xử
 credential và binary build không được commit vào Git.
 
 ```powershell
-git clone --branch refactor https://github.com/QuangNew/VietOCR_Handwriting.git
+git clone --branch main https://github.com/QuangNew/VietOCR_Handwriting.git
 Set-Location VietOCR_Handwriting
 py -3.11 -m venv services/compute/.venv
 ```
@@ -954,13 +954,7 @@ hai bản staging. Rotate một phía gây 401; dừng, đồng bộ hai phía, 
 1. Trên điện thoại hoặc máy tính, mở [VietHandOCR Admin](https://admin.quangnew.tech). Nếu dịch vụ Free đang ngủ, chờ trang khởi động.
 2. Nhập tên và mật khẩu admin đang dùng ở bản Windows. Bấm **Vào không gian quản trị**. Tài khoản Google của ứng dụng chỉ dùng cho OCR.
 3. Khi laptop tắt, bạn vẫn có thể mở **Tài khoản & API** để đổi hạn mức, khóa tài khoản, mở **Hàng đợi** để xem lịch sử đã lưu và đọc **Nhật ký quản trị**. Khi Render khởi động lại, bạn có thể cần đăng nhập lại.
-4. Để chạy OCR, bật laptop, kết nối mạng và bật Pi. Mở PowerShell ở thư mục gốc dự án. Nếu chưa chạy máy OCR, dùng hai lệnh dưới đây, giữ cửa sổ mở. Nếu đã chạy server ở mục A, chỉ chạy lệnh đầu tiên.
-
-```powershell
-./tools/Start-ComputeTunnel.ps1
-dotnet run -c Release --no-launch-profile --project services/compute/backend/VietOcr.Server -- --urls http://127.0.0.1:5080
-```
-
+4. Để chạy OCR, bật Pi, kết nối laptop với Internet rồi nhấp đúp **[Start-VietOCR.bat](Start-VietOCR.bat)** tại thư mục gốc dự án. Giữ cửa sổ này mở. File chạy server AI và Cloudflare Tunnel, bỏ qua web local. Nếu server đã chạy, file chỉ kiểm tra và mở lại tunnel nếu cần.
 5. Quay lại **Tổng quan**, bấm **Làm mới**. Khi thấy tên GPU và worker, bạn có thể mở **WorkerSpace** và **Cấu hình server**. Nếu vẫn ngoại tuyến, kiểm tra [API trên laptop](http://127.0.0.1:5080/api/health/live) và cửa sổ PowerShell. Kiểm tra kết nối bằng `./tools/Test-Admin.ps1 -ComputeOnline`. Lệnh kiểm tra không yêu cầu mật khẩu.
 6. Để tắt, đợi hàng đợi trống, bấm **Ctrl+C** trong cửa sổ chạy máy OCR rồi chạy `./tools/Start-ComputeTunnel.ps1 -Stop`. Trang Render vẫn hoạt động.
 
@@ -1134,9 +1128,7 @@ nhiều worker trên cùng GPU có thể làm mỗi ảnh chậm hơn. Con số 
 không phải hướng dẫn bấm tạo 17 worker. Nếu guard từ chối, xem RAM còn trống,
 VRAM và log của worker; đừng tắt guard để ép nạp.
 
-Tab **Tích hợp API** trên admin còn ví dụ v1 cũ; luồng refactor dùng
-[shared/contracts/openapi-v2.json](shared/contracts/openapi-v2.json). Dùng app v4 và hướng
-dẫn này, không bật API v1 theo ví dụ cũ để đi tắt Pi.
+Tab **Tích hợp API** trên admin hướng dẫn gửi ảnh qua Raspberry và lấy kết quả trực tiếp từ máy OCR bằng API v2. Xem [hợp đồng API](shared/contracts/openapi-v2.json).
 
 Admin cũ được giữ. Chỉ khi cần tạo **admin mới**, trên Windows root repo chạy
 `pwsh -File services/compute/tools/New-Admin.ps1`, nhập username/mật khẩu tại máy;
@@ -1154,6 +1146,19 @@ vào production. Không publish admin qua hostname kết quả.
 
 ### 8.4 Đã tắt laptop và ngắt Pi: bật lại những gì?
 
+#### Điều khiển bằng VietOCR Control trên Windows
+
+Nếu máy chưa có shortcut, tải `VietHandOCR-Control-v1.2.0-windows-x64.zip` từ [GitHub Releases](https://github.com/QuangNew/VietOCR_Handwriting/releases/tag/v1.2.0). Trên máy AI đã cài .NET 10 SDK, PowerShell 7 và cấu hình kết nối, giải nén cả gói vào thư mục `.toolchain/control` trong dự án cùng phiên bản. Nhấp phải `VietOCR.Console.exe` → **Show more options** → **Send to** → **Desktop (create shortcut)**. Gói điều khiển dùng lại cấu hình và model của máy AI.
+
+1. Mở shortcut **VietOCR Control** trên Desktop. App hiển thị trạng thái hiện tại, không tự bật máy OCR khi mở.
+2. Bấm **Bật tất cả**. Chờ **Máy chủ AI** báo **Sẵn sàng** và **Cloudflare Tunnel** báo **Trực tuyến**. Nếu muốn điều khiển riêng, bấm **Bật** hoặc **Dừng** ở từng mục.
+3. Xem số worker đã nạp, hàng đợi và CPU, RAM của cả laptop. Chọn **Web admin** để quản lý tài khoản, thêm worker hoặc xem lịch sử. **Nhật ký AI** mở thư mục log của server. **Log tunnel** mở thư mục chứa `compute.err.log`. Chỉ chia sẻ tệp log đã kiểm tra, không gửi cả thư mục vì có thể có thông tin xác thực.
+4. **Thu vào khay** hoặc nút **X** ẩn cửa sổ. Nhấp đúp biểu tượng trong khay hoặc mở shortcut lần nữa để hiện lại. Muốn đóng riêng app, nhấp phải biểu tượng khay rồi chọn **Thoát app · giữ dịch vụ**.
+5. Khi không còn ảnh chờ hay đang xử lý, bấm **Dừng tất cả** trước khi tắt laptop. **Khởi động lại** dừng rồi khởi động cả hai dịch vụ. Nếu cổng 5080 đang có server phiên bản cũ, hãy dừng cửa sổ server cũ trước.
+6. Nếu cần build lại sau khi tải mã nguồn, thoát app từ khay rồi chạy `dotnet build apps/console -c Release` bằng .NET 10 SDK trên Windows với PowerShell 7. Mở `apps/console/bin/Release/net10.0-windows/VietOCR.Console.exe`. Tạo shortcut từ file này và giữ nguyên thư mục gốc dự án.
+
+#### Cách khác dùng file BAT
+
 Phần này dùng **sau khi đã cấu hình Cloudflare một lần, làm xong 7.2 và mục
 10 đã qua**. Không chạy lại nameserver, Authorize, pairing, migration hay
 installer mỗi ngày. Nếu Pi vẫn trỏ `127.0.0.1:15080`, làm 7.2 trước: đó là
@@ -1164,42 +1169,18 @@ biến một SSH forward đã tắt thành kết nối Internet.
 |---|---|---|
 | Pi kết nối Wi-Fi đã lưu | Có, profile đã bật autoconnect | Cấp nguồn, chờ vào đúng mạng có Internet |
 | Webcam Pi, nắn A4, Rust gateway, tunnel Pi | Có, cả bốn dịch vụ tự bật | Kiểm mục 8.7 khi nghi ngờ lỗi |
-| Backend C# + model + web admin trên laptop | Chưa | Mở `services/compute/Run-Server.cmd` và giữ terminal chạy |
-| Tunnel compute trên laptop | Chưa | Chạy `pwsh -File tools/Start-ComputeTunnel.ps1` |
-| Trình duyệt web admin | Mở khi cần quản trị | Vào `http://127.0.0.1:3000` trên laptop |
+| Máy OCR và Cloudflare Tunnel | Mở thủ công một lần | Nhấp đúp `Start-VietOCR.bat` tại thư mục gốc và giữ cửa sổ server mở |
+| Web admin trên Render | Hoạt động độc lập | Mở [admin.quangnew.tech](https://admin.quangnew.tech) khi cần |
 | App desktop/Android | Bạn tự mở | Đăng nhập Google lại nếu phiên đã hết hạn |
 
 **Làm lần lượt như sau:**
 
 1. Cắm webcam vào Pi, cấp nguồn Pi. Đợi khoảng một phút, lâu hơn nếu Wi-Fi
    đang khởi động. Pi dùng mạng đã lưu; không nhập lại mật khẩu mỗi lần.
-2. Bật laptop, nối Internet. Không bắt buộc cùng Wi-Fi với Pi khi 7.2 đã
-   hoàn tất. Mở **VS Code → Terminal → New Terminal** hoặc PowerShell.
-3. Trong **terminal Windows thứ nhất**, chạy:
-
-   ```powershell
-   cd 'C:\DevLanguage\Works\PBL\PBL4\VietOCR_Handwriting'
-   .\services\compute\Run-Server.cmd
-   ```
-
-   Giữ terminal này mở. Đợi web có `Ready` và worker sẵn sàng theo 8.2;
-   chỉ thấy dòng địa chỉ API chưa chứng minh model đã nạp xong.
-4. Bấm nút **+** ở thanh terminal để tạo **terminal Windows thứ hai**.
-   Chạy:
-
-   ```powershell
-   cd 'C:\DevLanguage\Works\PBL\PBL4\VietOCR_Handwriting'
-   pwsh -File tools/Start-ComputeTunnel.ps1
-   ```
-
-   Nếu helper báo connector đã chạy thì giữ nguyên, không chạy thêm một
-   bản thủ công. Helper mở connector nền; tab thứ hai có thể đóng. Tab
-   server ở bước 3 vẫn phải giữ mở. Cách xem log xác nhận kết nối: mục 6.2.
-5. Mở Chrome/Edge/Opera, nhập **`http://127.0.0.1:3000`**, Enter. Đăng nhập
-   **admin server** theo 8.1; đây không phải tài khoản Google của app.
-   Vào **WorkerSpace**, kiểm có worker sẵn sàng. Nếu không dùng admin hôm
-   đó, vẫn phải mở chương trình server ở bước 3, chỉ không cần mở browser.
-6. Mở app desktop hoặc Android. Địa chỉ Raspberry là
+2. Bật laptop và kết nối Internet. Mở thư mục `C:\DevLanguage\Works\PBL\PBL4\VietOCR_Handwriting` trong File Explorer.
+3. Nhấp đúp **Start-VietOCR.bat**. Có thể tạo shortcut ra Desktop, giữ file gốc trong dự án. Giữ cửa sổ máy OCR mở. Nếu chạy lần nữa, cửa sổ thứ hai tự đóng khi kiểm tra xong.
+4. Đợi model nạp. Khi cần kiểm tra, mở [WorkerSpace](https://admin.quangnew.tech/?tab=workers) hoặc [trạng thái máy OCR](http://127.0.0.1:5080/api/health/ready) trên laptop. Trạng thái `ready` cho biết đã có worker. Không cần khởi động web local.
+5. Mở app desktop hoặc Android. Địa chỉ Raspberry là
    `https://api.quangnew.tech`. Đăng nhập Google nếu được yêu cầu, chụp/tải
    ảnh rồi **Gửi**. Ảnh nháp cũ không tự gửi lại khi bạn mở app.
 
@@ -1248,8 +1229,8 @@ chưa được sửa ở Cloudflare.
 
 1. Đóng cửa sổ preview trong các app để ngừng truyền video.
 2. Nếu đang có ảnh gửi/xử lý, chờ xong và queue về 0 trước khi tắt có chủ đích.
-3. Windows tab A: `pwsh -File tools/Start-ComputeTunnel.ps1 -Stop`.
-4. Windows tab B: `Ctrl + C`, chờ launcher dừng. Nếu hiện yêu cầu nhấn phím,
+3. Tunnel chạy nền. Để dừng riêng tunnel, mở PowerShell tại thư mục gốc và chạy `pwsh -File tools/Start-ComputeTunnel.ps1 -Stop`.
+4. Trong cửa sổ máy OCR, nhấn `Ctrl + C`, chờ launcher dừng. Nếu hiện yêu cầu nhấn phím,
    nhấn một phím để trở về terminal.
 5. Pi có thể để chạy nền. Nếu muốn tắt hẳn, chạy `sudo poweroff` trong SSH,
    chờ Pi tắt rồi mới rút nguồn, không rút nguồn ngay lúc đang ghi thẻ nhớ.
@@ -1390,11 +1371,11 @@ EXE không cần Python/Node/model/BLE. Cần WebView2, máy này đã có.
 Bản Windows trên GitHub được build với Rust MSVC 1.94 và Windows SDK.
 Frontend desktop là HTML/CSS/JS tĩnh do Rust phục vụ, không chạy Next.js/Node.
 Tải bản Windows x64 và Android ARM64 ở [GitHub Releases](https://github.com/QuangNew/VietOCR_Handwriting/releases).
-Tag `v1.1.0` đóng gói hai ứng dụng phiên bản `4.1.1`.
+Tag `v1.2.0` đóng gói hai ứng dụng phiên bản `4.2.0`.
 
 ### 9.3 Cài và đăng nhập Android
 
-File APK ARM64 ở **`apps/android/dist/VietHandOCR-Android-v1.1.0-arm64.apk`**.
+File APK ARM64 ở **`apps/android/dist/VietHandOCR-Android-v1.2.0-arm64.apk`**.
 Đây là bản ARM64, Android tối thiểu 8.0/API26. APK hiện dùng ký sideload,
 chưa phải bản phát hành Play Store.
 
@@ -1407,7 +1388,7 @@ hộp thoại cấp quyền của chính máy tính bạn. Chạy ở root repo:
 
 ```powershell
 adb devices
-adb install -r apps/android/dist/VietHandOCR-Android-v1.1.0-arm64.apk
+adb install -r apps/android/dist/VietHandOCR-Android-v1.2.0-arm64.apk
 ```
 
 **Đạt khi:** `adb devices` có máy ở trạng thái `device`, lệnh cài trả `Success`.
@@ -1534,7 +1515,7 @@ Nếu script báo đỏ, đọc dòng nào `Passed=False`, dùng mục 13 theo H
 
 Mở `https://ocr.quangnew.tech/` trong browser được 404 có thể hoàn toàn đúng:
 hostname compute chỉ công bố các đường dẫn API đã cho phép, không có trang
-web ở `/`. Web quản trị mở ở `http://127.0.0.1:3000` trên Windows server.
+web ở `/`. Mở [web quản trị trên Render](https://admin.quangnew.tech).
 
 Health 200 chỉ nói gateway sống, còn 401 nghĩa là đã tới đúng API nhưng chưa
 đăng nhập. Script không đăng nhập Google hay chạy OCR. Làm thêm bước tiếp theo.
@@ -1567,7 +1548,7 @@ offline, spool full và p95 trong một đợt soak có giới hạn.
 Kiểm giá trị credential hiện dùng, không in chúng:
 
 ```powershell
-services/compute/.venv/Scripts/python.exe -X utf8 tools/check_client_secrets.py apps/desktop/dist/vietocr-desktop.exe apps/android/dist/VietHandOCR-Android-v1.1.0-arm64.apk
+services/compute/.venv/Scripts/python.exe -X utf8 tools/check_client_secrets.py apps/desktop/dist/vietocr-desktop.exe apps/android/dist/VietHandOCR-Android-v1.2.0-arm64.apk
 services/compute/.venv/Scripts/python.exe -X utf8 tools/check_public_access.py
 ```
 
@@ -1624,8 +1605,8 @@ không phải worker chạy OCR trên laptop.
 
 ### 12.2 Lấy EXE từ GitHub Releases
 
-1. Mở [bản v1.1.0](https://github.com/QuangNew/VietOCR_Handwriting/releases/tag/v1.1.0).
-2. Trong **Assets**, tải `VietHandOCR-Desktop-v1.1.0-windows-x64.exe`.
+1. Mở [bản v1.2.0](https://github.com/QuangNew/VietOCR_Handwriting/releases/tag/v1.2.0).
+2. Trong **Assets**, tải `VietHandOCR-Desktop-v1.2.0-windows-x64.exe`.
 3. Đóng app desktop, giữ bản EXE trước nếu cần quay lại.
 4. Đổi tên file vừa tải thành `vietocr-desktop.exe` rồi chép vào `apps/desktop/dist/`.
 5. Mở lại bằng `apps/desktop/Run-Desktop.cmd`. App không cần môi trường Python AI;
