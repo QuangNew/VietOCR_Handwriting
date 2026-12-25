@@ -1,6 +1,6 @@
 # VietOCR v4 — hướng dẫn cấu hình và vận hành cho người mới
 
-Cập nhật **10/11/2026, Asia/Saigon**. Nhánh triển khai: **`refactor`**.
+Cập nhật **10/11/2026, Asia/Saigon**. Web admin Render triển khai từ **`main`**.
 Tài liệu dùng cấu hình của **máy Windows và Raspberry hiện tại của bạn**.
 Mỗi bước ghi rõ: làm ở đâu, làm để làm gì, kết quả cần thấy và cách xử lý lỗi.
 Bạn có thể mở bản xem trước Markdown trong VS Code bằng **Ctrl + Shift + V**
@@ -164,7 +164,7 @@ Không xoá tài khoản, tạo lại project Supabase hay chạy migration từ
 | **µStreamer và vietocr-a4** | Raspberry | Đọc JPEG từ webcam USB, nắn trang A4 rồi chuyển cho gateway chia sẻ với app |
 | **Compute/API** viết bằng C# | Windows | Nhận ảnh từ Pi, quản lý hàng đợi, giao cho worker và trả kết quả |
 | **Worker Python** | Windows | Tiến trình nạp model AI để đọc chữ; một worker xử lý một ảnh tại một thời điểm |
-| **Web admin** viết bằng Next.js | Windows, trình duyệt | Cho bạn xem tải, job, tài khoản, hạn mức và thêm/dừng worker |
+| **Web admin** viết bằng Next.js | Render hoặc Windows | Cho bạn xem tải, job, tài khoản, hạn mức và thêm/dừng worker |
 | **Supabase** | Dịch vụ cloud | Giữ tài khoản Google, database, quyền và số lượt đã dùng |
 | **Cloudflare Tunnel** | Một connector trên Pi, một trên Windows | Đưa hai API ra tên miền HTTPS khi Pi/server ở khác mạng |
 
@@ -199,6 +199,7 @@ Pi không phải máy chạy model AI.
 |---|---|
 | `https://api.quangnew.tech` | Nhập trong ô **Địa chỉ Raspberry** của app |
 | `https://ocr.quangnew.tech` | Pi dùng gửi ảnh; app tự dùng địa chỉ này để nhận kết quả |
+| [Admin Render](https://viethandocr-admin.onrender.com) | Quản trị từ điện thoại hoặc máy tính |
 | `http://127.0.0.1:3000` | Mở trình duyệt **trên máy Windows server** để quản trị |
 | `http://127.0.0.1:5080/api/health/live` | Kiểm API compute ngay trên Windows |
 | `http://127.0.0.1:5082/health/live` | Kiểm gateway ngay trên Pi, bằng SSH |
@@ -208,7 +209,7 @@ Pi không phải máy chạy model AI.
 `3000`, `5080`, `5082`, `8080` là **cổng**: nhiều chương trình trên cùng máy
 có thể nhận kết nối ở những cổng khác nhau. Tunnel tự nối tên miền tới đúng
 cổng. Khi dùng Internet, app nhập HTTPS tên miền, không thêm `:5082` ở cuối.
-Không tạo thêm tên miền cho web admin trong hướng dẫn này.
+Trang admin có địa chỉ HTTPS riêng trên Render.
 
 ### 2.3 Quy tắc sử dụng ảnh và hàng đợi
 
@@ -679,12 +680,13 @@ không thay bằng file credential `.json`.
 
 Mẫu ở `infra/tunnel/`. Pi hostname chỉ đưa vào gateway 5082. Compute chỉ cho:
 
-- `/api/internal/v2/*`: bắt buộc credential máy Pi;
+- `/api/internal/v2/control/*` chỉ nhận khóa điều khiển riêng của Render.
+- Các đường dẫn khác dưới `/api/internal/v2/*` dùng thông tin xác thực Pi.
 - `/api/v2/results/*`: bắt buộc vé đọc theo job;
 - mọi path khác **404**, kể cả admin/API v1/model/runtime.
 
 Giữ catch-all 404. Không publish cổng 3000, raw µStreamer 8080, database,
-SSH/RDP hoặc `server.local.json`. Admin dùng loopback/Tailscale riêng.
+SSH/RDP hoặc `server.local.json`. Trang admin trực tuyến chạy riêng trên Render.
 Không tạo hostname trỏ toàn bộ compute 5080 và bỏ path filter.
 
 Không bật “Cache Everything” cho `api`/`ocr`; có Cache Rule rộng thì thêm bypass
@@ -947,10 +949,28 @@ hai bản staging. Rotate một phía gây 401; dừng, đồng bộ hai phía, 
 
 ### 8.1 Mở server và đăng nhập web admin, từng thao tác
 
-**Trang quản trị là `http://127.0.0.1:3000`, mở trên máy Windows chạy server.**
-Bạn mở trang này trong browser; app desktop/Android là ứng dụng người dùng.
-Tên miền `api.quangnew.tech` dùng cho Pi, `ocr.quangnew.tech` dùng cho API
-compute, còn trang admin giữ ở localhost.
+#### Mở trang quản trị từ xa
+
+1. Trên điện thoại hoặc máy tính, mở [VietHandOCR Admin](https://viethandocr-admin.onrender.com). Nếu dịch vụ Free đang ngủ, chờ trang khởi động.
+2. Nhập tên và mật khẩu admin đang dùng ở bản Windows. Bấm **Vào không gian quản trị**. Tài khoản Google của ứng dụng chỉ dùng cho OCR.
+3. Khi laptop tắt, bạn vẫn có thể mở **Tài khoản & API** để đổi hạn mức, khóa tài khoản, mở **Hàng đợi** để xem lịch sử đã lưu và đọc **Nhật ký quản trị**. Khi Render khởi động lại, bạn có thể cần đăng nhập lại.
+4. Để chạy OCR, bật laptop, kết nối mạng và bật Pi. Mở PowerShell ở thư mục gốc dự án. Nếu chưa chạy máy OCR, dùng hai lệnh dưới đây, giữ cửa sổ mở. Nếu đã chạy server ở mục A, chỉ chạy lệnh đầu tiên.
+
+```powershell
+./tools/Start-ComputeTunnel.ps1
+dotnet run -c Release --no-launch-profile --project services/compute/backend/VietOcr.Server -- --urls http://127.0.0.1:5080
+```
+
+5. Quay lại **Tổng quan**, bấm **Làm mới**. Khi thấy tên GPU và worker, bạn có thể mở **WorkerSpace** và **Cấu hình server**. Nếu vẫn ngoại tuyến, kiểm tra [API trên laptop](http://127.0.0.1:5080/api/health/live) và cửa sổ PowerShell. Kiểm tra kết nối bằng `./tools/Test-Admin.ps1 -ComputeOnline`. Lệnh kiểm tra không yêu cầu mật khẩu.
+6. Để tắt, đợi hàng đợi trống, bấm **Ctrl+C** trong cửa sổ chạy máy OCR rồi chạy `./tools/Start-ComputeTunnel.ps1 -Stop`. Trang Render vẫn hoạt động.
+
+**Thiết lập Render đã dùng** — [Dashboard dịch vụ](https://dashboard.render.com/web/srv-dcn59bd9fdbs73cteet0) → **Settings**. Web Service Docker, Singapore, Free, nhánh `main`, Root Directory `services/compute`, Dockerfile `./Dockerfile.admin`, context `.`, health check `/api/health/live`. Render tự build lại khi mã trong thư mục dịch vụ thay đổi. Giao diện Next.js được xuất thành tệp tĩnh và C# phục vụ cùng địa chỉ. Container không chạy Python hay giành quyền quản lý hàng đợi.
+
+**Khi cài lại hoặc đổi khóa** — vào **Environment** của dịch vụ. Giữ `Server__SupabaseUrl`, `Server__SupabaseServiceKey` và `ControlRelayKey` riêng trong Render. Khóa cuối là chuỗi hex ngẫu nhiên 32 byte. Giá trị SHA-256 của chính chuỗi đó lưu dưới tên `ControlRelaySha256` ở cấp ngoài cùng trong `services/compute/server.local.json` trên laptop. Đổi cả hai cùng lúc rồi khởi động lại máy OCR. Không dùng lại khóa Pi, không commit file local. Nếu bật thêm Cloudflare Access, giới hạn ứng dụng Access ở `ocr.quangnew.tech/api/internal/v2/control/*`, tạo chính sách Service Auth và đặt `AccessClientId`, `AccessClientSecret` trên Render. Không chặn các đường dẫn Pi và trả kết quả.
+
+#### Bản quản trị nội bộ Windows
+
+Các bước bên dưới mở cả máy OCR và giao diện tại `http://127.0.0.1:3000`. Chỉ chạy một máy OCR tại một thời điểm.
 
 #### A. Mở chương trình server
 
@@ -1056,7 +1076,7 @@ Nếu tạo admin báo lỗi kết nối/credential Supabase, xem cấu hình se
    trong **Tổng quan**.
 4. Đóng tab browser admin không tắt backend; giữ terminal Server ở phần A chạy.
 
-Trang admin hiện chỉ phục vụ nội bộ Windows. Mở `localhost:3000` trên điện
+Địa chỉ localhost chỉ phục vụ nội bộ Windows. Mở `localhost:3000` trên điện
 thoại/Pi sẽ chỉ vào chính thiết bị đó; hai tunnel trong hướng dẫn không
 công bố trang quản trị này ra Internet.
 
