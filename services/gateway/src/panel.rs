@@ -9,6 +9,8 @@ use std::{
 };
 use tokio::sync::watch;
 
+pub type ViewerCounter = Arc<dyn Fn() -> u16 + Send + Sync>;
+
 pub struct PanelHandle {
     stop: Arc<AtomicBool>,
     join: Option<JoinHandle<()>>,
@@ -21,7 +23,11 @@ impl Drop for PanelHandle {
         }
     }
 }
-pub fn spawn(config: PanelConfig, rx: watch::Receiver<PanelUpdate>) -> Option<PanelHandle> {
+pub fn spawn(
+    config: PanelConfig,
+    rx: watch::Receiver<PanelUpdate>,
+    viewers: ViewerCounter,
+) -> Option<PanelHandle> {
     if !config.enabled {
         return None;
     }
@@ -31,12 +37,12 @@ pub fn spawn(config: PanelConfig, rx: watch::Receiver<PanelUpdate>) -> Option<Pa
         .name("vietocr-panel".into())
         .spawn(move || {
             #[cfg(target_os = "linux")]
-            if let Err(e) = pi::run(config, rx, signal) {
+            if let Err(e) = pi::run(config, rx, viewers, signal) {
                 tracing::error!(error = %e, "TFT/GPIO monitor stopped; API remains available");
             }
             #[cfg(not(target_os = "linux"))]
             {
-                let _ = (config, rx, signal);
+                let _ = (config, rx, viewers, signal);
                 tracing::warn!("TFT/GPIO disabled: this host is not a Raspberry Pi Linux system");
             }
         })
@@ -50,8 +56,12 @@ pub fn spawn(config: PanelConfig, rx: watch::Receiver<PanelUpdate>) -> Option<Pa
 #[cfg(target_os = "linux")]
 mod pi {
     use super::*;
-    use crate::panel_canvas::PanelCanvas;
-    use crate::{camera::unix_ms, telemetry::STALE_MS};
+    use crate::{
+        camera::unix_ms,
+        panel_canvas::PanelCanvas,
+        pi_stats::{PiCollector, PiSnapshot},
+        telemetry::STALE_MS,
+    };
     use rppal::{
         gpio::{Gpio, OutputPin},
         spi::{Bus, Mode, SlaveSelect, Spi},
@@ -68,21 +78,26 @@ mod pi {
         fn new(c: &PanelConfig) -> Result<Self, Box<dyn std::error::Error>> {
             let gpio = Gpio::new()?;
             let mut reset = gpio.get(c.reset_bcm)?.into_output_high();
+            reset.set_reset_on_drop(false);
+            thread::sleep(Duration::from_millis(10));
             reset.set_low();
-            thread::sleep(Duration::from_millis(20));
+            thread::sleep(Duration::from_millis(50));
             reset.set_high();
-            thread::sleep(Duration::from_millis(120));
+            thread::sleep(Duration::from_millis(150));
+
+            let mut dc = gpio.get(c.dc_bcm)?.into_output_low();
+            dc.set_reset_on_drop(false);
+
             let mut t = Self {
                 spi: Spi::new(Bus::Spi0, SlaveSelect::Ss0, c.spi_hz, Mode::Mode0)?,
-                dc: gpio.get(c.dc_bcm)?.into_output_low(),
+                dc,
                 _reset: reset,
                 canvas: PanelCanvas::default(),
             };
-            t.command(0x01, &[])?;
-            thread::sleep(Duration::from_millis(120));
-            // ILI9341 power, VCOM, RGB565, landscape memory access and sleep-out.
+            // Complete TFT_eSPI ILI9341 initialization (power, VCOM, gamma, MADCTL, RGB565, sleep-out).
             for (cmd, args) in [
-                (0xcf, &[0x00, 0xc1, 0x30][..]),
+                (0xef, &[0x03, 0x80, 0x02][..]),
+                (0xcf, &[0x00, 0xc1, 0x30]),
                 (0xed, &[0x64, 0x03, 0x12, 0x81]),
                 (0xe8, &[0x85, 0x00, 0x78]),
                 (0xcb, &[0x39, 0x2c, 0x00, 0x34, 0x02]),
@@ -93,15 +108,35 @@ mod pi {
                 (0xc5, &[0x3e, 0x28]),
                 (0xc7, &[0x86]),
                 (0x36, &[0x28]),
+                (0x37, &[0x00, 0x00]),
                 (0x3a, &[0x55]),
                 (0xb1, &[0x00, 0x18]),
                 (0xb6, &[0x08, 0x82, 0x27]),
+                (0xf2, &[0x00]),
+                (0x26, &[0x01]),
+                (
+                    0xe0,
+                    &[
+                        0x0f, 0x31, 0x2b, 0x0c, 0x0e, 0x08, 0x4e, 0xf1, 0x37, 0x07, 0x10, 0x03,
+                        0x0e, 0x09, 0x00,
+                    ],
+                ),
+                (
+                    0xe1,
+                    &[
+                        0x00, 0x0e, 0x14, 0x03, 0x11, 0x07, 0x31, 0xc1, 0x48, 0x08, 0x0f, 0x0c,
+                        0x31, 0x36, 0x0f,
+                    ],
+                ),
+                (0x20, &[]),
+                (0x13, &[]),
                 (0x11, &[]),
             ] {
                 t.command(cmd, args)?;
             }
-            thread::sleep(Duration::from_millis(120));
+            thread::sleep(Duration::from_millis(150));
             t.command(0x29, &[])?;
+            thread::sleep(Duration::from_millis(50));
             Ok(t)
         }
         fn command(&mut self, code: u8, args: &[u8]) -> Result<(), rppal::spi::Error> {
@@ -124,19 +159,27 @@ mod pi {
             }
             Ok(())
         }
-        fn render(&mut self, update: &PanelUpdate) -> Result<(), rppal::spi::Error> {
-            self.canvas.render(update);
+        fn render(
+            &mut self,
+            update: &PanelUpdate,
+            pi_snap: &PiSnapshot,
+        ) -> Result<(), rppal::spi::Error> {
+            self.canvas.render_dashboard(update, pi_snap);
             self.flush()
         }
     }
     pub fn run(
         c: PanelConfig,
         rx: watch::Receiver<PanelUpdate>,
+        viewers: ViewerCounter,
         stop: Arc<AtomicBool>,
     ) -> Result<(), Box<dyn std::error::Error>> {
         // Active buzzer through a transistor: GPIO low is silent; never drive the 5 V buzzer directly.
         let mut buzzer = Gpio::new()?.get(c.buzzer_bcm)?.into_output_low();
         let mut tft = Tft::new(&c)?;
+        let mut collector = PiCollector::default();
+        // Prime CPU/net delta baseline so the very first 1 s refresh shows real percentages.
+        let _ = collector.sample(viewers());
         let mut pulse_seen = rx.borrow().buzzer_sequence;
         let mut off_at: Option<Instant> = None;
         let mut last_draw = Instant::now() - Duration::from_secs(2);
@@ -158,7 +201,8 @@ mod pi {
                 off_at = None;
             }
             if last_draw.elapsed() >= Duration::from_secs(1) {
-                tft.render(&update)?;
+                let pi_snap = collector.sample(viewers());
+                tft.render(&update, &pi_snap)?;
                 last_draw = Instant::now();
             }
             thread::sleep(Duration::from_millis(25));

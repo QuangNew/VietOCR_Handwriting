@@ -71,6 +71,9 @@ impl Camera {
         self.demand.notify_one();
         rx
     }
+    pub fn active_consumers(&self) -> usize {
+        self.state.receiver_count()
+    }
     pub fn view(&self, fresh: Duration) -> CameraView {
         let state = self.state.borrow();
         let frame = state.frame.as_ref().filter(|f| f.at.elapsed() <= fresh);

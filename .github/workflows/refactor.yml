@@ -1,6 +1,12 @@
 name: Manual CI Verify
 on:
   workflow_dispatch:
+    inputs:
+      only_gateway:
+        description: 'Build only Raspberry Pi ARM64 gateway bundle'
+        required: false
+        default: false
+        type: boolean
 permissions:
   contents: read
 concurrency:
@@ -8,6 +14,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   desktop-windows:
+    if: ${{ !inputs.only_gateway }}
     runs-on: windows-latest
     timeout-minutes: 30
     steps:

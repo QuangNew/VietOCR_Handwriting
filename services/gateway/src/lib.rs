@@ -6,6 +6,7 @@ pub mod flow;
 pub mod mjpeg;
 pub mod panel;
 pub mod panel_canvas;
+pub mod pi_stats;
 pub mod telemetry;
 
 use auth::{Auth, Identity};
@@ -43,6 +44,15 @@ impl App {
     }
     pub fn start_capture(&self) {
         self.camera.start();
+    }
+    pub fn active_camera_viewers(&self) -> panel::ViewerCounter {
+        let cameras = self.camera.cameras.values().cloned().collect::<Vec<_>>();
+        Arc::new(move || {
+            cameras
+                .iter()
+                .map(|c| c.active_consumers().min(u16::MAX as usize) as u16)
+                .fold(0u16, u16::saturating_add)
+        })
     }
     async fn identity(&self, headers: &HeaderMap) -> Result<Identity, ApiError> {
         let _permit = self

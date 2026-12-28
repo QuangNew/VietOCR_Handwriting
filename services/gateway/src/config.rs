@@ -110,7 +110,7 @@ impl Default for PanelConfig {
             dc_bcm: 25,
             reset_bcm: 24,
             buzzer_bcm: 18,
-            spi_hz: 16_000_000,
+            spi_hz: 4_000_000,
         }
     }
 }

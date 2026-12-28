@@ -26,7 +26,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let (tx, rx) = watch::channel(PanelUpdate::default());
     let app = App::new(&config, rx.clone())?;
-    let _panel = panel::spawn(config.panel.clone(), rx);
+    let _panel = panel::spawn(config.panel.clone(), rx, app.active_camera_viewers());
     tokio::spawn(telemetry::monitor(config.telemetry.clone(), tx));
     app.start_capture();
     let listener = tokio::net::TcpListener::bind(config.listen).await?;

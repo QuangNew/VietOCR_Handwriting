@@ -61,7 +61,7 @@ Gateway config example:
     "url": "https://ocr.quangnew.tech/api/internal/v2/status",
     "tokenFile": "/etc/vietocr/secrets/telemetry.key"
   },
-  "panel": { "enabled": false, "dcBcm": 25, "resetBcm": 24, "buzzerBcm": 18, "spiHz": 16000000 }
+  "panel": { "enabled": false, "dcBcm": 25, "resetBcm": 24, "buzzerBcm": 18, "spiHz": 4000000 }
 }
 ```
 
@@ -81,7 +81,7 @@ Keep `panel.enabled=false` until wiring/SPI are verified. Example BCM wiring, **
 
 The TMB12A05 active buzzer uses an appropriate transistor driver from BCM18 / pin 12, a shared GND and its rated supply. Do not power a 5 V buzzer directly from GPIO. Add a base/gate resistor and default-off pull-down; use flyback protection if required by the buzzer/driver. Do not connect 5 V to a Pi GPIO.
 
-The TFT only shows server online/not-ready/stale, CPU, RAM, busy/idle workers and queue. Polling is every two seconds. Host CPU is sampled via Windows `GetSystemTimes` deltas; RAM is host physical RAM. Worker utilization is busy/(idle+busy), excluding starting/draining/error workers; no workers means unknown, not zero. The buzzer triggers only if **any CPU/RAM/worker metric stays at least 85% for five seconds**: one 180 ms pulse, minimum 60-second cooldown, rearm after all valid metrics are below 80%. Boot, camera, disconnection and stale telemetry do not sound it.
+The TFT renders a 1 Hz `btop`-style dual-panel monitor: local Raspberry Pi telemetry (total & per-core CPU with 68 s sparkline, frequency, SoC temperature, RAM/swap, load average, network RX/TX rate, camera & tunnel badges) in the upper pane, and Compute server status (`ONLINE`/`NOT READY`/`OFFLINE`, CPU, RAM, busy/idle workers with dual sparkline and queue) in the lower pane. Server polling is every two seconds. Host CPU is sampled via Windows `GetSystemTimes` deltas; RAM is host physical RAM. Worker utilization is busy/(idle+busy), excluding starting/draining/error workers; no workers means unknown, not zero. The buzzer triggers only if **any CPU/RAM/worker metric stays at least 85% for five seconds**: one 180 ms pulse, minimum 60-second cooldown, rearm after all valid metrics are below 80%. Boot, camera, disconnection and stale telemetry do not sound it.
 
 SPI/GPIO run on their own thread. Hardware failure disables that output without terminating the HTTP service. Stale stats clear the live values instead of leaving apparently current numbers on screen.
 
