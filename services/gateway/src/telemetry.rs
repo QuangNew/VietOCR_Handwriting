@@ -108,10 +108,11 @@ pub async fn monitor(config: Option<TelemetryConfig>, tx: watch::Sender<PanelUpd
     let mut timer = tokio::time::interval(Duration::from_secs(2));
     timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut alarm = Alarm::default();
+    let mut freshness = FreshnessTracker::default();
     let mut pulse_sequence = 0;
     loop {
         timer.tick().await;
-        let result = fetch(&http, &config.url, &token).await;
+        let result = fetch(&http, &config.url, &token, &mut freshness).await;
         let stats = result.as_ref().ok();
         if alarm.evaluate(stats, Instant::now()) {
             pulse_sequence += 1;
@@ -127,10 +128,60 @@ pub async fn monitor(config: Option<TelemetryConfig>, tx: watch::Sender<PanelUpd
         tx.send_replace(update);
     }
 }
+#[derive(Default)]
+struct FreshnessTracker {
+    last_remote_sample_ms: Option<u64>,
+    last_changed_at: Option<Instant>,
+    skew_logged: bool,
+}
+impl FreshnessTracker {
+    /// Detect truly frozen telemetry while tolerating wall-clock drift between the compute PC and Pi.
+    fn normalize(
+        &mut self,
+        mut stats: ServerStats,
+        now_unix_ms: u64,
+        now_mono: Instant,
+    ) -> Result<ServerStats, &'static str> {
+        let remote_ms = stats.sampled_at_unix_ms;
+        let in_window = remote_ms <= now_unix_ms.saturating_add(5000)
+            && now_unix_ms.saturating_sub(remote_ms) <= STALE_MS;
+
+        if self.last_remote_sample_ms == Some(remote_ms) {
+            let since = self.last_changed_at.unwrap_or(now_mono);
+            let frozen_ms = now_mono.saturating_duration_since(since).as_millis() as u64;
+            if frozen_ms > STALE_MS {
+                return Err("server_telemetry_stale");
+            }
+            if !in_window {
+                stats.sampled_at_unix_ms = now_unix_ms.saturating_sub(frozen_ms);
+            }
+            return Ok(stats);
+        }
+
+        self.last_remote_sample_ms = Some(remote_ms);
+        self.last_changed_at = Some(now_mono);
+        if !in_window {
+            if !self.skew_logged {
+                self.skew_logged = true;
+                let diff_s = (remote_ms as i128 - now_unix_ms as i128) / 1000;
+                tracing::warn!(
+                    clock_skew_seconds = diff_s,
+                    "Compute server clock differs from Pi clock; anchoring live telemetry to Pi clock"
+                );
+            }
+            stats.sampled_at_unix_ms = now_unix_ms;
+        } else {
+            self.skew_logged = false;
+        }
+        Ok(stats)
+    }
+}
+
 async fn fetch(
     http: &reqwest::Client,
     url: &str,
     token: &str,
+    freshness: &mut FreshnessTracker,
 ) -> Result<ServerStats, &'static str> {
     let response = http
         .get(url)
@@ -147,13 +198,7 @@ async fn fetch(
     let stats: ServerStats =
         serde_json::from_slice(&bytes).map_err(|_| "server_telemetry_invalid")?;
     stats.validate()?;
-    let now = unix_ms();
-    if stats.sampled_at_unix_ms > now + 5000
-        || now.saturating_sub(stats.sampled_at_unix_ms) > STALE_MS
-    {
-        return Err("server_telemetry_stale");
-    }
-    Ok(stats)
+    freshness.normalize(stats, unix_ms(), Instant::now())
 }
 
 #[cfg(test)]
@@ -226,5 +271,27 @@ mod tests {
         a.evaluate(Some(&high), t + HOLD);
         a.evaluate(Some(&s), t + Duration::from_secs(100));
         assert!(!a.evaluate(Some(&high), t + Duration::from_secs(101)));
+    }
+    #[test]
+    fn skewed_advancing_clock_stays_live_but_frozen_timestamp_becomes_stale() {
+        let mut tracker = FreshnessTracker::default();
+        let now_ms = 1_800_000_000_000u64;
+        let t0 = Instant::now();
+        // Remote PC clock is 52 seconds behind Pi NTP clock.
+        let mut s = stats(12.0, 40.0, 0, 1);
+        s.sampled_at_unix_ms = now_ms - 52_000;
+        let n1 = tracker.normalize(s.clone(), now_ms, t0).unwrap();
+        assert_eq!(n1.sampled_at_unix_ms, now_ms);
+
+        // Advancing remote timestamp stays live and re-anchors cleanly.
+        s.sampled_at_unix_ms = now_ms - 50_000;
+        let n2 = tracker
+            .normalize(s.clone(), now_ms + 2_000, t0 + Duration::from_secs(2))
+            .unwrap();
+        assert_eq!(n2.sampled_at_unix_ms, now_ms + 2_000);
+
+        // Frozen remote timestamp (unchanged for > STALE_MS) is rejected as stale.
+        let frozen = tracker.normalize(s, now_ms + 15_000, t0 + Duration::from_secs(13));
+        assert_eq!(frozen, Err("server_telemetry_stale"));
     }
 }

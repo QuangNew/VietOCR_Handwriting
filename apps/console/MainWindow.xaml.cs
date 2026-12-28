@@ -157,14 +157,31 @@ public partial class MainWindow : Window
         foreach(var arg in new[]{"-NoProfile","-NonInteractive","-File",script})start.ArgumentList.Add(arg);
         if(stop)start.ArgumentList.Add("-Stop");
         using var proc=Process.Start(start) ?? throw new Exception("Không mở được PowerShell 7.");
-        var output=proc.StandardOutput.ReadToEndAsync();
-        var errors=proc.StandardError.ReadToEndAsync();
-        await proc.WaitForExitAsync();
-        var log=await output+await errors;
+        // Drain pipes concurrently without BeginOutputReadLine so WaitForExitAsync waits only
+        // on pwsh.exe itself and cannot deadlock if a background daemon inherits pipe handles.
+        using var drain=new CancellationTokenSource();
+        var output=proc.StandardOutput.ReadToEndAsync(drain.Token);
+        var errors=proc.StandardError.ReadToEndAsync(drain.Token);
+        using var timeout=new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        try
+        {
+            await proc.WaitForExitAsync(timeout.Token);
+        }
+        catch(OperationCanceledException)
+        {
+            try{proc.Kill(entireProcessTree:false);}catch{}
+            throw new Exception("Lệnh quá thời gian chờ (3 phút). Kiểm tra Nhật ký AI.");
+        }
         if(proc.ExitCode!=0){
+            await Task.WhenAny(Task.WhenAll(output,errors),Task.Delay(500));
+            var log=(output.IsCompletedSuccessfully?output.Result:"")+(errors.IsCompletedSuccessfully?errors.Result:"");
+            drain.Cancel();
             await File.WriteAllTextAsync(Path.Combine(logs,"launcher-error.log"),log);
             throw new Exception("Lệnh thất bại. Xem launcher-error.log trong Nhật ký AI.");
         }
+        drain.Cancel();
+        _ = output.ContinueWith(_=>{},TaskContinuationOptions.OnlyOnFaulted);
+        _ = errors.ContinueWith(_=>{},TaskContinuationOptions.OnlyOnFaulted);
     }
     async Task StartAI()
     {
