@@ -7,7 +7,7 @@
     "test:native": "node --test database.native.test.mjs"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.6.3",
+    "@electric-sql/pglite": "0.6.4",
     "pg": "8.23.1"
   }
 }
